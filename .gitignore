@@ -1,27 +1,52 @@
 # Python-generated files
 __pycache__/
-*.py[oc]
+*.py[cod]
+*$py.class
+*.so
+.Python
 build/
 dist/
 wheels/
 *.egg-info
+*.egg-info/
 
 # Virtual environments
 .venv
+.venv/
+venv/
+ENV/
+env/
 
-# MovingAI maps & experiment outputs
+# Local agent instructions
+CLAUDE.local.md
+
+# MovingAI maps & experiment outputs (keep scripts and README tracked)
 data/maps/*.map
 data/maps/*.scen
+data/**/*.map
+data/**/*.scen
+data/*.map
+data/*.scen
+data/*.zip
 results/
 
-# Pytest & IDE
+# Pytest, type-checking, linting & IDE
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .vscode/
 .idea/
 .DS_Store
+Thumbs.db
 
 # LaTeX build artifacts
 report/*.aux
 report/*.log
 report/*.out
 report/*.toc
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.synctex.gz
+report/*.pdf

@@ -1,7 +1,7 @@
 [project]
 name = "co5115-dtnta-sem261"
 version = "0.1.0"
-description = "Add your description here"
+description = "CO5115 (Sem 261) Topic 4: Metaheuristics (ACO, Hybrid ACO-A*) vs Heuristic Search (A*, Theta*, JPS) on MovingAI 2D Grids"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -10,6 +10,11 @@ dependencies = [
     "pandas>=3.1.1",
     "pyyaml>=6.0.4",
     "scipy>=1.18.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2.0",
 ]
 
 [project.scripts]
@@ -23,3 +28,7 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

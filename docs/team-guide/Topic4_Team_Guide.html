@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Topic 4 Team Guide</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+  :root {
+    --ink: #1d2430; --muted: #5b6573; --accent: #1f3b63; --accent-2: #2f6db5;
+    --soft: #eef3f9; --warn-bg: #fff6e5; --warn-bd: #e0a52a; --ok-bg: #eaf6ee; --ok-bd: #3a9a5b; --line: #d5dbe3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font-family: "Segoe UI", Calibri, Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; }
+  h1, h2, h3 { color: var(--accent); line-height: 1.2; }
+  h1 { font-size: 24pt; margin: 0 0 4px; }
+  h2 { font-size: 16pt; margin: 0 0 10px; padding: 6px 10px; background: var(--accent); color: #fff; border-radius: 3px; }
+  h2 code { background: transparent; color: #fff; font-size: inherit; }
+  h3 { font-size: 12pt; margin: 16px 0 6px; border-bottom: 1.5px solid var(--accent-2); padding-bottom: 2px; }
+  h4 { font-size: 10.5pt; margin: 10px 0 4px; color: var(--accent-2); }
+  h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
+  p { margin: 4px 0 8px; }
+  ul, ol { margin: 4px 0 8px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; background: #f2f4f7; padding: 0 3px; border-radius: 2px; }
+  pre { font-family: Consolas, "Courier New", monospace; font-size: 9pt; line-height: 1.35; background: #f5f7fa; border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px; margin: 6px 0 10px; white-space: pre; page-break-inside: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9.5pt; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); color: var(--accent); }
+  .part { page-break-before: always; }
+  .cover { background: var(--accent); color: #fff; padding: 22px 24px; border-radius: 4px; margin-bottom: 14px; }
+  .cover h1 { color: #fff; }
+  .cover .sub { font-size: 12pt; opacity: .9; }
+  .cover .meta { margin-top: 10px; font-size: 9.5pt; opacity: .85; }
+  .box { border-left: 4px solid var(--accent-2); background: var(--soft); padding: 8px 12px; margin: 8px 0 12px; page-break-inside: avoid; }
+  .warn { border-left-color: var(--warn-bd); background: var(--warn-bg); }
+  .ok { border-left-color: var(--ok-bd); background: var(--ok-bg); }
+  .big { font-size: 12pt; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .slice { border: 1px solid var(--line); border-top: 4px solid var(--accent-2); border-radius: 4px; padding: 6px 12px 6px; margin: 12px 0; }
+  .slice h4 { margin-top: 4px; font-size: 12pt; color: var(--accent); }
+  .slice .lbl { font-weight: 600; color: var(--accent-2); }
+  .check li { list-style: none; margin-left: -18px; }
+  .check li::before { content: "\2610  "; color: var(--accent-2); }
+  .tag { display: inline-block; font-size: 8.5pt; padding: 0 6px; border-radius: 8px; background: #dfe8f4; color: var(--accent); margin-left: 4px; }
+  .tag.must { background: #fbe0e0; color: #9b2121; }
+  .tag.nice { background: #fdf1d6; color: #8a5a00; }
+  .tag.ext { background: #e3f1e6; color: #22663a; }
+  .compact td, .compact th { padding: 3px 5px; font-size: 9pt; }
+  footer.note { margin-top: 8px; font-size: 8.5pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; }
+</style>
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<div class="cover">
+  <div class="sub">Advanced Algorithms · Course project (BTL)</div>
+  <h1>Topic 4 Team Guide</h1>
+  <div class="sub">Metaheuristics (ACO / GA / PSO) vs Heuristic Search (A*, Theta*, JPS)</div>
+  <div class="meta">A plain-language walkthrough of the assignment brief (<i>Advanced_Algorithms_De_tai_BTL_VI.pdf</i>) for our 5-member team.
+  Written so that anyone, even with no background in the topic, can understand what we must deliver, how it is graded, and who does what.</div>
+</div>
+
+<h3>How to read this guide</h3>
+<ul>
+  <li><b>Part 1 — The big picture:</b> what the project is, the two families of algorithms, what is graded, the minimum checklist.</li>
+  <li><b>Part 2 — Section 3 of the brief in plain words:</b> the metrics, the 6 mandatory analysis points, the experiment rules. Each scary term is explained with a small example.</li>
+  <li><b>Part 3 — The reading list:</b> what each paper in our <code>docs/</code> folder is about, who should read it, and in which order.</li>
+  <li><b>Part 4 — Splitting the work:</b> what the whole team must agree on first (including the chosen maps), and exactly what each of the 5 members builds, tests, writes and presents.</li>
+  <li><b>Part 5 — Plan &amp; first steps:</b> week-by-week timeline, kickoff meeting agenda, first steps, common traps.</li>
+</ul>
+<p class="muted">You don't need to understand every technical term on the first read. Parts 1 and 4 matter most at the start; Part 2 is something to come back to when we actually write the analysis.</p>
+
+<div class="box">
+  <div class="big">The project in one sentence</div>
+  Take one simple problem (find a short path on a map). Solve it in two very different ways. Measure both carefully. Explain <i>why</i> one wins.
+  <br>That's all Topic 4 is. Everything else in the brief is about <i>how carefully</i> we measure and explain.
+</div>
+
+<h3>Key facts at a glance</h3>
+<table>
+  <tr><th style="width:26%">Item</th><th>Value</th></tr>
+  <tr><td>Team size</td><td>4–5 members, 1 topic per team. Several teams may pick the same topic, but report, code and results must be independent.</td></tr>
+  <tr><td>Duration</td><td>6–8 weeks. All milestones in the brief are only suggestions, <b>except the deadline</b>. Nothing needs to be reported to the lecturer before that.</td></tr>
+  <tr><td>Hard deadline</td><td>Team leader submits on LMS <b>at least 2 days before the final exam</b>. Late: −10% of the report score per day (max 3 days).</td></tr>
+  <tr><td>What we submit</td><td>Report (PDF) + video (20–25 min) + code (Git repo with README). <b>No live presentation.</b></td></tr>
+  <tr><td>Topic difficulty</td><td>"Trung bình" (medium) — one of the two easiest of the 12 topics. Grid path finding is the friendliest problem in the list.</td></tr>
+  <tr><td>Language</td><td>Python 3.10+ or C++17. Infrastructure libraries are allowed (numpy, networkx…), but <b>the core algorithms must be written by us</b>. Authors' code may only be used to compare against.</td></tr>
+  <tr><td>Individual score</td><td>Team score × personal factor (0–1). The factor comes from the % contribution agreed by the team, <b>your own Git commits</b>, and <b>your own part in the video</b>.</td></tr>
+  <tr><td>AI tools</td><td>Allowed for coding and research, but must be declared in the report, and every member must be able to explain their own code, proofs and complexity in the video.</td></tr>
+</table>
+
+<!-- ============================== PART 1 ============================== -->
+<div class="part">
+<h2>Part 1 — The big picture</h2>
+
+<h3>1.1 The problem we solve: path finding on a grid</h3>
+<p>Picture a map from an old video game, cut into squares:</p>
+<pre>S . . # . . .
+. # . # . # .
+. # . . . # .
+. # # # . # G</pre>
+<ul>
+  <li><code>S</code> = start, <code>G</code> = goal, <code>.</code> = free cell (you can walk here), <code>#</code> = wall (you can't).</li>
+  <li><b>Task:</b> find the <b>shortest</b> path from S to G without going through walls.</li>
+  <li><b>"8-connected"</b> (the brief's wording) means from any cell you can move in 8 directions: up, down, left, right, and the 4 diagonals. A straight step costs 1. A diagonal step costs √2 ≈ 1.414, because it's longer.</li>
+</ul>
+<p>We don't draw these maps ourselves. <b>MovingAI</b> (movingai.com/benchmarks/grids) is a public website with thousands of standard maps (mazes, game maps, city maps, rooms…).
+Each map comes with ready-made test cases: start/goal pairs <b>plus the known best path length</b>.
+The brief asks for "≥ 2 map families", which just means at least 2 kinds of maps. <b>We chose Random maps + Room maps</b> (details and reasons in Part 4.1 ③).</p>
+
+<h3>1.2 The two "teams" of algorithms we compare</h3>
+<p>Think of it as a match between two styles of solving the same puzzle.</p>
+
+<h4>Team A — Heuristic search (the careful, exact solvers)</h4>
+<p>These explore the map step by step, using a smart guess (the "heuristic") of how far the goal still is, so they explore toward the goal first.</p>
+<table>
+  <tr><th style="width:14%">Algorithm</th><th>Plain explanation</th><th style="width:16%">Required?</th></tr>
+  <tr><td><b>A*</b></td><td>The classic. Guaranteed to find the truly shortest path (under the right conditions). It is the <b>"reference answer"</b> of the whole project.</td><td>Yes</td></tr>
+  <tr><td><b>Theta*</b></td><td>A variant of A* that can walk in <b>any direction</b>, not only the 8 grid directions — like pulling a string tight between corners. Paths look more natural, but it is <i>not always</i> the true shortest. We must show an example of that (the "counter-example" in the brief).</td><td>Yes</td></tr>
+  <tr><td><b>JPS</b></td><td>Jump Point Search: a speed trick for A* on grids that skips over boring open areas. Same answer as A*, but faster.</td><td>Optional</td></tr>
+</table>
+
+<h4>Team B — Metaheuristics (the nature-inspired, random explorers)</h4>
+<p>These don't search systematically. They imitate nature, try many random-ish solutions, and slowly improve them. <b>No guarantee</b> they find the best path.</p>
+<table>
+  <tr><th style="width:14%">Algorithm</th><th style="width:14%">Inspired by</th><th>Plain explanation</th></tr>
+  <tr><td><b>ACO</b><br>(Ant Colony Optimization)</td><td>Ants</td><td>Many virtual "ants" walk the map. Ants on good paths leave more "pheromone" (scent). Later ants prefer strong scent. Over time, a good path emerges.</td></tr>
+  <tr><td><b>GA</b><br>(Genetic Algorithm)</td><td>Evolution</td><td>Keep a "population" of candidate paths. Combine good ones ("crossover"), change them randomly ("mutation"), keep the best, repeat for many "generations".</td></tr>
+  <tr><td><b>PSO</b><br>(Particle Swarm Optimization)</td><td>Flocks of birds</td><td>Many "particles" fly around the solution space, each pulled toward its own best spot and the group's best spot. Mostly useful for the 3D drone (UAV) extension.</td></tr>
+</table>
+<div class="box ok">
+  <b>Our team's choice:</b> the minimum requires <b>at least 1</b> of ACO or GA. We do <b>ACO</b> (Person 3), plus a <b>hybrid ACO–A*</b> (Person 4) — the extension the brief lists as "lai ACO với heuristic A*".
+  The hybrid borrows A*'s tools to help the ants (details in Part 4.2). GA and PSO are <b>not</b> implemented by us; we only describe them in the overview section of the report.
+</div>
+
+<h3>1.3 The important twist: we already know who "wins"</h3>
+<div class="box warn">
+  On a plain 2D grid, <b>A* will almost certainly beat ACO.</b> It is exact, fast, and proven optimal. That is <b>not</b> a failure of our project — it is the expected result.
+</div>
+<p>The brief says "<b>Đối chiếu có phản biện</b>" (critical comparison). The lecturer wants us to:</p>
+<ol>
+  <li>Show the numbers honestly (A* is shorter and faster here).</li>
+  <li>Explain <b>why</b> with theory. That's where the <b>"No Free Lunch" theorem</b> comes in. Roughly: <i>no algorithm is best at everything; a method that's great on one type of problem pays for it on another.</i></li>
+  <li>Look at what happens when the two families are <b>mixed</b> (our hybrid ACO–A*): how much does A*'s knowledge help the ants, and at what point does ACO stop adding anything?</li>
+  <li>Optionally, point out where metaheuristics <b>do</b> make sense, e.g. a 3D drone path with many goals at once (distance + height + safety + smoothness). There A* gets awkward and PSO shines (the SPSO paper).</li>
+</ol>
+<p>So the story of our report is <b>not</b> "we built a better algorithm". It is <b>"we compared two families fairly, tried mixing them, and explained the result with theory and statistics."</b></p>
+
+<h3>1.4 What exactly gets graded (Section 6 of the brief)</h3>
+<p>There is <b>no live presentation</b>. The team leader submits 3 things on LMS, at least <b>2 days before the final exam</b>:</p>
+<ol>
+  <li><b>Report (PDF)</b>, LaTeX recommended, no page limit, with fixed sections: Introduction · Problem formulation &amp; complexity · Algorithms · Algorithm analysis · Experiments · Extensions / improvements · Conclusion &amp; limitations · References · Appendix (table of who did which part of the code / report / video, % contribution confirmed by everyone, and a declaration of AI usage).</li>
+  <li><b>Video, 20–25 minutes.</b> <b>Every member presents at least 4 minutes</b>, with their name on screen, explaining <i>their own</i> part. Include a demo, e.g. an animation of the path being found. Submit a file or a link viewable without login.</li>
+  <li><b>Code:</b> one shared Git repo plus a README so anyone can re-run everything.</li>
+</ol>
+<table>
+  <tr><th>Part</th><th style="width:10%">Weight</th><th>In simple words</th></tr>
+  <tr><td>Overview &amp; understanding</td><td>10%</td><td>"Do you understand the field?" — summarize the approaches and compare them critically.</td></tr>
+  <tr><td>Algorithm analysis &amp; design</td><td>20%</td><td>The theory part: definitions, proofs, complexity (Part 2 explains each item).</td></tr>
+  <tr><td>Method &amp; implementation</td><td>10%</td><td>Correct code, <b>core written by us</b>, suitable data structures.</td></tr>
+  <tr><td>Experiments with standard metrics</td><td><b>25%</b></td><td>Proper benchmarks, baselines, enough runs, correct statistics, optimality gap, comparison with the papers.</td></tr>
+  <tr><td>Code &amp; reproducibility</td><td>10%</td><td>README works, seeds fixed, unit tests exist, <b>everyone has commits</b>, sources credited.</td></tr>
+  <tr><td>Video</td><td><b>25%</b></td><td>Everyone presents ≥ 4 min and clearly explains their algorithm, proof and complexity; has a demo.</td></tr>
+  <tr><td>Extension / improvement</td><td>+1 bonus</td><td>Optional. For us: the hybrid ACO–A*. Must come with analysis and experiments to count.</td></tr>
+</table>
+<div class="box warn">
+  <b>Personal score = team score × your personal factor (0–1).</b> That factor comes from your % contribution, <b>your own Git commits</b>, and <b>your part in the video</b>.
+  So everyone must code, commit under their own account, and present. A member with no commits or no video part can lose personal points.
+</div>
+
+<h3>1.5 The minimum checklist for Topic 4 (the "must do")</h3>
+<p>This translates the "Yêu cầu tối thiểu" box of Topic 4 into a to-do list:</p>
+<ul class="check">
+  <li>Write <b>A*</b> ourselves (8 directions, "octile" distance as the smart guess)</li>
+  <li>Write <b>Theta*</b> ourselves</li>
+  <li>Write <b>ACO or GA</b> ourselves (at least one) — for us: ACO</li>
+  <li>Test on <b>MovingAI</b> maps, <b>≥ 2 map families</b> — for us: Random + Room</li>
+  <li>Run each metaheuristic <b>≥ 30 times</b> per test case (because it's random, one run proves nothing)</li>
+  <li>Report for each algorithm: <b>path length</b> · <b>optimality gap vs A*</b> (how much worse than the best; e.g. A* = 100, ACO = 108 → gap = 8%) · <b>runtime</b> · <b>number of nodes expanded</b> (A*/Theta*) or <b>number of evaluations</b> (ACO)</li>
+  <li>Answer the <b>6 analysis points</b> of Section 3.2 and follow the <b>experiment rules</b> of Section 3.3 (both explained in Part 2)</li>
+</ul>
+</div>
+
+<!-- ============================== PART 2 ============================== -->
+<div class="part">
+<h2>Part 2 — Section 3 of the brief in plain words</h2>
+<p>Section 3 is the <b>"how carefully"</b> part. It has three blocks:</p>
+<ul>
+  <li><b>3.1 Metrics:</b> <i>what</i> to measure</li>
+  <li><b>3.2 Six analysis points:</b> the <i>theory</i> (written in the report, explained in the video)</li>
+  <li><b>3.3 Experiment rules:</b> <i>how</i> to measure so the numbers are trustworthy</li>
+</ul>
+<p>For each term: what it means, then what it looks like in <b>our</b> project.</p>
+
+<h3>3.1 Metrics — what to measure</h3>
+<p>Our row in the brief's table is <b>"Path / motion planning (1 robot)"</b>.</p>
+<table>
+  <tr><th style="width:20%">Term</th><th>Plain meaning</th><th>In our project</th></tr>
+  <tr><td><b>Success rate</b></td><td>Out of N tries, how many found a path?</td><td>A* is always 100% (if a path exists). ACO may fail sometimes, e.g. ants get lost. Example: 27/30 = 90%.</td></tr>
+  <tr><td><b>Time to first solution</b></td><td>How long until the algorithm has <i>any</i> path</td><td>A*: when it finishes. ACO: when the first ant reaches the goal.</td></tr>
+  <tr><td><b>Path cost</b></td><td>How good the path is: <b>length</b> (main), <b>clearance</b> (distance from walls), <b>smoothness</b> (how few or how sharp the turns are)</td><td>Length is required. Smoothness is a nice place where Theta* shines.</td></tr>
+  <tr><td><b>Cost–time curve</b></td><td>A graph: x = time, y = best path length found <i>so far</i></td><td>Very natural for ACO: the curve goes down as the ants improve. A* is just a single dot.</td></tr>
+  <tr><td><b>Nodes expanded / evaluations</b></td><td>A count of "work done" that doesn't depend on how fast your computer is</td><td>A*: how many cells it examined. ACO: how many ant walks (candidate paths) it scored.</td></tr>
+</table>
+<p class="muted">The minimum box only asks for length, gap, runtime and nodes/evaluations. Success rate and the cost–time curve are cheap to add, so we include them.</p>
+
+<h3>3.2 The six analysis points (the theory, 20% of the grade)</h3>
+<p>The brief says every report must answer all 6.</p>
+
+<h4>① Formal definition ("Định nghĩa hình thức")</h4>
+<p><b>Meaning:</b> describe the problem precisely, like a contract, with no vague words. For us, it's roughly 5 lines:</p>
+<ul>
+  <li><b>Input:</b> a grid map (which cells are free or wall), a start cell, a goal cell</li>
+  <li><b>Output:</b> a list of cells from start to goal</li>
+  <li><b>Objective:</b> make the total length as small as possible (straight step = 1, diagonal = √2)</li>
+  <li><b>Constraints:</b> only free cells; each step goes to a neighbour (8 directions); no cutting corners past walls (the MovingAI rule)</li>
+  <li><b>Difficulty class:</b> how hard the problem is in theory</li>
+</ul>
+<p>About "P / NP-hard": <b>P</b> = "easy": a fast, exact method exists. <b>NP-hard</b> = "probably no fast exact method exists, so people use approximations or metaheuristics".</p>
+<div class="box"><b>Twist for us:</b> shortest path on a grid is in <b>P</b>. A* (and Dijkstra) solve it exactly and fast. This is the core of the "critical comparison": <i>why use a slow random method on a problem that's already easy?</i>
+(Interesting fact for the discussion: shortest paths in <b>3D</b> among obstacles are NP-hard. That's one reason drone planning uses metaheuristics like PSO.)</div>
+
+<h4>② Correctness ("Tính đúng")</h4>
+<p><b>Meaning:</b> convince the reader the algorithm does what it claims. Four small pieces:</p>
+<ul>
+  <li><b>Pseudocode:</b> the algorithm written in simple, language-neutral steps</li>
+  <li><b>Invariant:</b> a fact that stays true at every loop step. <i>Example for A*: "every cell already closed already has its final, best distance."</i></li>
+  <li><b>Termination condition:</b> when it stops. <i>A*: stops when the goal is taken out of the queue, or the queue is empty (no path).</i></li>
+  <li><b>Guarantee type:</b> what promise the algorithm makes:</li>
+</ul>
+<table>
+  <tr><th style="width:22%">Word</th><th>Meaning</th><th style="width:30%">Who in our project</th></tr>
+  <tr><td><b>Complete</b></td><td>If a path exists, it <b>will</b> find one (and says "no path" otherwise)</td><td>A*, Theta*</td></tr>
+  <tr><td><b>Optimal</b></td><td>The path found is <b>the</b> shortest</td><td>A* (with a good heuristic)</td></tr>
+  <tr><td><b>Bounded-suboptimal (w)</b></td><td>The path is at most w times longer than the shortest</td><td>Weighted A*; and our hybrid (see Person 4)</td></tr>
+  <tr><td><b>No guarantee</b></td><td>Might find a bad path, or none</td><td>Plain ACO (in practice)</td></tr>
+</table>
+<p>Two A* words in the brief:</p>
+<ul>
+  <li><b>Admissible:</b> the heuristic (the guess of remaining distance) <b>never overestimates</b> → A* is optimal.
+      <i>Example:</i> octile distance assumes there are no walls, so the real path can only be equal or longer. It never overestimates.</li>
+  <li><b>Consistent:</b> the guess doesn't "jump" unfairly between neighbours, like the triangle rule → each cell is processed <b>at most once</b>.</li>
+</ul>
+<p>Also required:</p>
+<ul>
+  <li><b>Theta* not optimal:</b> draw one small map where Theta*'s path is longer than the true shortest any-angle path. That's the counter-example.</li>
+  <li><b>ACO convergence</b> (the Stützle &amp; Dorigo paper): under certain settings, "if you run ACO forever, it will eventually find the optimum (with probability → 1)".
+      We explain what that <b>does</b> and <b>does not</b> mean: it says nothing about <i>how long</i> that takes, so it's a weak promise in practice.</li>
+</ul>
+
+<h4>③ Complexity ("Độ phức tạp")</h4>
+<p><b>Meaning:</b> how running time and memory <b>grow</b> when the map grows. Written with "Big-O".</p>
+<ul>
+  <li><i>Example:</i> O(n) means double the input, double the time. O(n²) means double the input, 4× the time.</li>
+  <li><b>A*:</b> O(|E| log |V|), where |V| = number of cells, |E| = number of connections between neighbouring cells, and the "log" comes from the <b>heap</b> (priority queue) used to always pick the most promising cell next.</li>
+  <li><b>ACO, per iteration:</b> roughly (number of ants) × (steps per ant) × (neighbours checked per step).</li>
+  <li>Also state <b>memory</b>. <i>Example:</i> ACO stores a pheromone value for every move between neighbouring cells.</li>
+</ul>
+<p>"Linked to data structures" means saying <i>which</i> structure causes the cost (heap → the log factor).</p>
+
+<h4>④ Empirical verification ("Kiểm chứng thực nghiệm")</h4>
+<p><b>Meaning:</b> check that the real timings match the theory from ③.</p>
+<ul>
+  <li><b>Log–log plot:</b> draw runtime vs map size with <b>both axes on a log scale</b>. Growth then shows up as a straight line, and <b>the slope tells the power</b>.
+      <i>Example:</i> slope ≈ 1 → linear, slope ≈ 2 → quadratic. Then we can write: "theory said ~1, we measured 1.08 ✓".</li>
+  <li><b>Profiling:</b> a tool (in Python, <code>cProfile</code>) that tells you which function eats the most time. <i>Example:</i> "62% of ACO time is spent choosing the next cell."</li>
+</ul>
+
+<h4>⑤ Design &amp; ablation ("Thiết kế &amp; ablation")</h4>
+<p><b>Meaning:</b> pick one design choice, then test it.</p>
+<ul>
+  <li><b>Ablation:</b> <b>remove or switch</b> that one piece and see what changes.</li>
+  <li><b>Sensitivity:</b> <b>slide</b> a parameter and see how results move.</li>
+</ul>
+<p>Ready-made examples for us:</p>
+<ul>
+  <li>ACO with vs. without the "distance to goal" hint (in ACO terms, β = 0 vs β &gt; 0)</li>
+  <li>Vary ACO's evaporation rate (how fast scent fades) or number of ants, and plot the effect</li>
+  <li>A* with octile vs. a weaker heuristic (e.g. 0 = Dijkstra) → how many more nodes are expanded</li>
+  <li>Hybrid ACO–A*: switch each A* "ingredient" on/off (Person 4)</li>
+</ul>
+
+<h4>⑥ Optimality gap</h4>
+<pre>gap = (our length - optimal length) / optimal length
+
+example: optimal 100, ACO 108  =>  gap = (108 - 100) / 100 = 8%</pre>
+<p>For us the "optimal" is <b>easy to get</b>: A* gives it, and MovingAI files even list the optimal length. (Other topics must solve hard math programs for this.)</p>
+<div class="box warn"><b>Subtle trap to remember:</b> Theta* moves at any angle, so its path can be <b>shorter</b> than A*'s 8-direction path, giving a "negative gap". That's not a bug: they use different movement rules. Person 2 handles how we report this.</div>
+
+<h3>3.3 Experiment rules — making numbers trustworthy</h3>
+<table>
+  <tr><th style="width:20%">Rule</th><th>Plain meaning</th><th style="width:30%">Example</th></tr>
+  <tr><td><b>Fixed seed</b> ("Cố định seed")</td><td>Computer "randomness" starts from a number called the <i>seed</i>. Same seed → exactly the same "random" run.</td><td>Run 7 uses seed 7 → anyone re-running gets our exact numbers. Required for reproducibility (10% of grade).</td></tr>
+  <tr><td><b>Separate tuning set vs report set</b></td><td>Pick ACO's parameters on some maps, then report results on <b>different</b> maps.</td><td>Like not practising on the real exam questions. Otherwise we "overfit". Our sets are listed in Part 4.1 ③.</td></tr>
+  <tr><td><b>≥ 30 runs per instance</b></td><td>One random run is luck. 30 runs show typical behaviour.</td><td>30 seeds × each test case × each ACO variant.</td></tr>
+  <tr><td><b>Median + IQR</b>, or <b>mean ± 95% CI</b></td><td>Summarize the 30 numbers. <b>Median</b> = the middle value. <b>IQR</b> = the spread of the middle half.</td><td>"ACO length: median 104.2 (IQR 102.8–106.9)". Usually shown as box plots.</td></tr>
+  <tr><td><b>Wilcoxon / Mann–Whitney test</b></td><td>A statistics check: <i>is the difference real, or just luck?</i> The result is a <b>p-value</b>; p &lt; 0.05 means "real".</td><td>We may only write "A is better than B" with this. The Python library <code>scipy</code> does it in one line.</td></tr>
+  <tr><td><b>Same budget</b></td><td>Fair fight: give each algorithm the same time limit or the same number of evaluations. List all parameter values tried.</td><td>"Each ACO variant: max 10,000 ant walks or 5 s."</td></tr>
+  <tr><td><b>Record setup</b></td><td>Write down CPU, RAM, Python/library versions, runtime, <b>peak memory</b>.</td><td>One small table in the report.</td></tr>
+</table>
+<p>One more rule from Section 5.3: if runtimes come from different programming languages, also report the language-free counts (nodes, evaluations). Easiest fix: <b>everyone uses the same language</b> (Part 4.1 ①).</p>
+
+<div class="box ok">
+  <b>The 30-second summary of Section 3</b>
+  <ol style="margin-bottom:0">
+    <li><b>Define</b> the problem precisely (it's an "easy" P problem — that's the twist).</li>
+    <li><b>Prove/argue</b> what each algorithm guarantees (A* optimal, Theta* not, ACO no real guarantee).</li>
+    <li><b>Predict</b> speed growth with Big-O, then <b>check</b> it with a log–log plot.</li>
+    <li><b>Test one design choice</b> by switching it off or varying it.</li>
+    <li><b>Measure the gap</b> to A*'s optimal answer.</li>
+    <li>Do it all with <b>fixed seeds, 30+ runs, proper statistics, fair budgets.</b></li>
+  </ol>
+</div>
+</div>
+
+<!-- ============================== PART 3 ============================== -->
+<div class="part">
+<h2>Part 3 — The papers in our <code>docs/</code> folder</h2>
+<p>The brief lists 4 "main documents" for Topic 4. Our folder has those plus 4 extra ACO teaching materials. Here they are, grouped by which "team" they support.</p>
+
+<h3>Team A — Heuristic search papers</h3>
+<h4><code>1401.3843v1.pdf</code> — Theta*: Any-Angle Path Planning on Grids <span class="tag must">must read (P2)</span></h4>
+<p class="muted">Daniel, Nash, Koenig, Felner — JAIR 2010, 47 pages</p>
+<ul>
+  <li><b>What it says:</b> normal A* on a grid gives zig-zag paths because it can only move in 8 directions. Theta* is A* with one change: when it reaches a new cell, it checks whether it can see the earlier cell (the "grandparent") in a straight line. If yes, it connects to it directly, so paths become straight lines at any angle.</li>
+  <li><b>Key honest admission:</b> the paper itself says Basic Theta* is not guaranteed to find true shortest paths. That's exactly the <b>counter-example</b> the brief asks for, and the paper discusses it, so we can study it and re-draw it.</li>
+  <li><b>Used for:</b> the Theta* implementation, analysis point ② (non-optimality), and how to compare path lengths fairly against A*.</li>
+  <li><b>Reading tip:</b> focus on "Basic Theta*"; skip "Angle-Propagation Theta*" at first.</li>
+</ul>
+
+<h4><code>3761-16440-1-PB.pdf</code> — JPS: Online Graph Pruning for Pathfinding on Grid Maps <span class="tag nice">nice to have (P1)</span></h4>
+<p class="muted">Harabor &amp; Grastien — AAAI 2011, 6 pages</p>
+<ul>
+  <li><b>What it says:</b> on open grids, A* wastes time on many equally long paths (e.g. "right-then-up" vs "up-then-right"). JPS "jumps" in straight lines and only stops at special cells ("jump points"). <b>Same optimal answer as A*, often 10× faster or more.</b></li>
+  <li><b>Used for:</b> an optional third heuristic algorithm. Not in the minimum, but it shows heuristic search can be both exact <i>and</i> very fast. Short and readable.</li>
+</ul>
+
+<h3>Team B — Metaheuristic (ACO) papers &amp; slides</h3>
+<h4><code>Dorigo97_ACS-for-TSP.pdf</code> — Ant Colony System for the TSP <span class="tag must">must read (P3, P4)</span></h4>
+<p class="muted">Dorigo &amp; Gambardella — IEEE TEC 1997, 14 pages</p>
+<ul>
+  <li><b>What it says:</b> the classic paper introducing <b>ACS</b>, a strong version of ACO, tested on the <b>Travelling Salesman Problem</b> (TSP: visit all cities once with the shortest tour). It explains pheromone, how ants pick the next step, how pheromone evaporates and gets reinforced, and which parameter values work.</li>
+  <li><b>Important:</b> it is about TSP, <b>not</b> grid path finding. We must <b>adapt</b> the idea: ants walk cell-by-cell from S to G instead of city-to-city. The rules (pheromone + heuristic → probability of the next move) carry over directly.</li>
+  <li><b>Used for:</b> the ACO implementation, parameter choices, and analysis point ⑤ (which parameters matter).</li>
+</ul>
+
+<h4><code>A_short_convergence_proof_for_a_class_of_ant_colon.pdf</code> — A Short Convergence Proof for ACO <span class="tag must">understand the statement (P3)</span></h4>
+<p class="muted">Stützle &amp; Dorigo — IEEE TEC 2002, 8 pages</p>
+<ul>
+  <li><b>What it says:</b> for a certain kind of ACO (where pheromone is kept between a minimum and maximum limit), the paper proves: <i>run long enough, and the probability of finding the optimum at least once approaches 100%.</i></li>
+  <li><b>Why it matters:</b> the brief asks for the <i>meaning</i> of this result. The honest answer: it's a weak promise. Even pure random search would eventually find the optimum. It says <b>nothing about how fast</b>. That's a great "critical comparison" point vs. A*'s hard guarantee.</li>
+  <li><b>Used for:</b> analysis point ② (guarantee type of ACO). No need to follow every proof line.</li>
+</ul>
+
+<h4>Three sets of teaching slides on ACO (easy-to-read helpers)</h4>
+<table>
+  <tr><th style="width:30%">File</th><th>What it is</th><th style="width:28%">Use</th></tr>
+  <tr><td><code>Ant_Colony_optimization.pdf</code> (19 p.)</td><td>Intro lecture slides (Ahmed Fouad Ali, SRGE)</td><td><b>Start here</b> if you're new to ACO. Gentlest. Everyone.</td></tr>
+  <tr><td><code>aco-3a.pdf</code> (27 p.)</td><td>Lecture slides "ACO Algorithms for the TSP": walks through the main ACO variants (Ant System, MAX–MIN Ant System, ACS…)</td><td>Good second step before the Dorigo paper (P3, P4)</td></tr>
+  <tr><td><code>dm63-lec10-slides.pdf</code> (58 p.)</td><td>University lecture (Chiarandini, "Heuristics for Combinatorial Optimization"): ACO plus how it relates to other metaheuristics</td><td>Deeper reference; useful for the "overview of approaches" section (10% of grade)</td></tr>
+</table>
+
+<h3>Extra paper (optional further extension)</h3>
+<h4><code>2104.10033v1.pdf</code> — SPSO: Safety-enhanced UAV Path Planning with Spherical Vector-based PSO <span class="tag ext">optional</span></h4>
+<p class="muted">Phung &amp; Ha — Applied Soft Computing 2021, 17 pages</p>
+<ul>
+  <li><b>What it says:</b> plans a <b>drone path in 3D</b> over real terrain maps (DEM = height maps) with threats to avoid. Path quality is a <b>mix of several costs</b>: length, safety from threats, altitude, smoothness. Each path is described by "speed, turn angle, climb angle" (spherical vectors) and optimized with a PSO variant. It beats classic PSO, GA and others on 8 scenarios.</li>
+  <li><b>Why it matters:</b> this is where <b>metaheuristics make sense</b>: a complicated, multi-goal 3D problem where A* is awkward. It's the "flip side" of our main story — useful as an argument in the discussion even if we don't implement it. Code is public (github.com/duongpm/SPSO), but if we ever use it, the core must still be written by us.</li>
+</ul>
+
+<h3>What's <i>not</i> in the folder (sources we still need)</h3>
+<ol>
+  <li><b>A*</b> itself: the original is Hart, Nilsson &amp; Raphael (1968). We don't really need the paper; a good textbook chapter (or Red Blob Games' A* pages) covers admissibility and consistency. We still need to <b>cite</b> it.</li>
+  <li><b>ACO + A* hybrids</b> (for P4): search Google Scholar for e.g. <i>"improved ant colony algorithm A* path planning grid"</i>. Many papers combine the two; pick 1–2 solid ones to cite and compare with.</li>
+  <li><b>No Free Lunch theorem:</b> Wolpert &amp; Macready (1997). Needed for the discussion; just the main idea, not the math.</li>
+  <li><b>MovingAI benchmark:</b> Sturtevant (2012), "Benchmarks for Grid-Based Pathfinding". The MovingAI site asks users to cite it. Short; explains the map and test-case files.</li>
+</ol>
+
+<h3>Suggested reading order</h3>
+<table>
+  <tr><th style="width:8%">Order</th><th style="width:22%">Who</th><th>What</th></tr>
+  <tr><td>1</td><td><b>Everyone</b></td><td>ACO intro slides (<code>Ant_Colony_optimization.pdf</code>) + an A* tutorial (Red Blob Games) + Theta* paper sections 1–3 (overview + Basic Theta*). Goal: everyone understands both "teams".</td></tr>
+  <tr><td>2</td><td>P1 (A*), P2 (Theta*)</td><td>P1: JPS paper + weighted A* (any A* tutorial). P2: rest of the Theta* paper.</td></tr>
+  <tr><td>2</td><td>P3 (ACO), P4 (hybrid)</td><td><code>aco-3a.pdf</code> → Dorigo 1997 paper. P3 also: convergence proof statement. P4 also: 1–2 ACO + A* hybrid papers, No Free Lunch idea.</td></tr>
+  <tr><td>3</td><td>P5 (experiments)</td><td>MovingAI file-format page + Sturtevant 2012 benchmark paper; <code>scipy.stats</code> docs for Wilcoxon / Mann–Whitney.</td></tr>
+</table>
+</div>
+
+<!-- ============================== PART 4 ============================== -->
+<div class="part">
+<h2>Part 4 — Splitting the work for 5 people</h2>
+<p>Two halves: <b>4.1</b> what the whole team must agree on <i>before</i> anyone codes (skipping this is the #1 reason team projects fall apart at the end), and <b>4.2</b> exactly what each person does.</p>
+
+<h3>4.1 Shared decisions (the "team contract")</h3>
+<p>Think of building a car with 5 people. Before anyone builds a part, you agree on the bolt sizes — otherwise the engine won't fit the frame. These are our "bolt sizes":</p>
+
+<h4>① Programming language → Python 3.10+</h4>
+<ul>
+  <li>Easier for everyone, and has <code>numpy</code>, <code>scipy</code> (statistics tests), <code>matplotlib</code> (plots).</li>
+  <li><b>Everyone uses the same language.</b> The brief warns that comparing runtimes across languages is unfair.</li>
+  <li>Python is slower than C++, but that's fine: we also report node and evaluation counts, which don't depend on speed.</li>
+</ul>
+
+<h4>② Movement rules (one definition for everyone) — decided</h4>
+<ul>
+  <li>8 directions, straight step = 1, diagonal step = √2.</li>
+  <li><b>No corner cutting:</b> a diagonal move is only allowed if the two straight cells beside it are both free (you can't squeeze diagonally between two walls that touch at a corner).</li>
+  <li>This is exactly MovingAI's rule (checked on their file-format page). So our A* lengths must <b>match the optimal lengths in the scenario files</b> — a free correctness test.</li>
+</ul>
+
+<h4>③ Maps and test cases — decided: Random + Room families</h4>
+<p><b>Why these two?</b></p>
+<table>
+  <tr><th style="width:20%"></th><th>Random maps</th><th>Room maps</th></tr>
+  <tr><td>What they look like</td><td>Open area with walls scattered randomly, like static on an old TV</td><td>A building: square rooms joined by small doorways</td></tr>
+  <tr><td>The one "knob"</td><td><b>% of walls</b>: 10%, 15% … 40%</td><td><b>Room size</b>: 8, 16, 32, 64 cells wide</td></tr>
+  <tr><td>Easy to explain?</td><td>Very. "More walls = harder"</td><td>Very. "Smaller rooms = more doorways to squeeze through"</td></tr>
+  <tr><td>What it shows</td><td>How each algorithm copes as the map gets more cluttered</td><td>Bottlenecks. Ants struggle to find the one doorway; A* doesn't care</td></tr>
+  <tr><td>Format</td><td>All 512×512, only free cells and walls</td><td>All 512×512, only free cells and walls</td></tr>
+</table>
+<p>Together they give a clean story with <b>one difficulty knob per family</b>. That makes the report and plots easy: <i>"as walls go from 10% to 30%, ACO's gap grows from X to Y"</i>.</p>
+
+<p><b>Concrete maps to pick</b></p>
+<table>
+  <tr><th style="width:14%">Family</th><th>Tuning set (pick ACO parameters here)</th><th>Report set (final results)</th></tr>
+  <tr><td>Random</td><td><code>random512-10-0</code>, <code>random512-20-0</code>, <code>random512-30-0</code></td><td><code>random512-10-1…3</code>, <code>random512-20-1…3</code>, <code>random512-30-1…3</code></td></tr>
+  <tr><td>Rooms</td><td><code>8room_000</code>, <code>32room_000</code></td><td><code>8room_001…003</code>, <code>16room_001…003</code>, <code>32room_001…003</code>, <code>64room_001…003</code></td></tr>
+</table>
+<p>That's 9 random maps and 12 room maps for the report. Every <code>.map</code> file has a matching <code>.scen</code> file with ready-made test cases.</p>
+
+<p><b>Two helpers (not extra "families", just tools):</b></p>
+<ul>
+  <li><b>Tiny maps for testing and debugging:</b> <code>arena</code> (49×49), <code>den201d</code> (37×37), <code>den009d</code> (34×50) from the Dragon Age: Origins set. Good for unit tests, demo animations, and the small instances needed for the optimality-gap check.</li>
+  <li><b>Street maps for the scaling plot (analysis point ④):</b> the same city at 3 sizes, e.g. <code>Berlin_0_256</code>, <code>Berlin_0_512</code>, <code>Berlin_0_1024</code> → a natural "runtime vs map size" log–log plot.</li>
+</ul>
+
+<p><b>Practical facts about the files:</b></p>
+<ul>
+  <li><b>Which characters are walls:</b> <code>.</code> and <code>G</code> are free; <code>@</code>, <code>O</code>, <code>T</code> are walls. Room and random maps mostly use just <code>.</code> and <code>@</code>. The map's (0, 0) is the upper-left corner.</li>
+  <li><b>Each line of a <code>.scen</code> file</b> has: bucket, map name, map width, map height, start x, start y, goal x, goal y, optimal length.</li>
+  <li><b>Don't run every test case — use "buckets".</b> Each <code>.scen</code> file groups test cases by path length (bucket 0 = very short paths, higher buckets = longer paths). ACO in Python is slow on long paths across a 512×512 map. So we pick a few buckets — short, medium and long — with a handful of cases each.
+      As a rough budget, ~60 cases per family × 30 seeds × 2 ACO variants is already about 3,600 runs per family. Person 5 times a few runs early (week 3) so we can size this.</li>
+</ul>
+<p class="muted">Why not the other families? Mazes have 1-cell-wide corridors and paths up to ~7,500 steps, so ants would almost never reach the goal (could be a "stress test" at the very end if we want a dramatic example). Game maps (Dragon Age, StarCraft…) are realistic, but each has a different size and shape, so there's no single knob to explain the results with.</p>
+
+<h4>④ One common "shape" for every algorithm (the most important one)</h4>
+<p>Every algorithm is called the same way and returns the same kind of result:</p>
+<pre>result = solve(grid, start, goal, seed=7, budget=Budget(max_evals=10_000, max_time=5.0))
+
+# result contains:
+#   path           -> list of cells from start to goal (empty if failed)
+#   success        -> True / False
+#   length         -> path length
+#   runtime        -> seconds
+#   nodes_expanded -> "work done" for A*-style algorithms
+#   evaluations    -> "work done" for ACO (number of ant walks)
+#   history        -> list of (time, best_length_so_far)   # for cost-time curves
+#   trace          -> optional: what happened step by step  # for video animations</pre>
+<p><b>Why this matters:</b> the experiment code can then run <i>any</i> algorithm with one loop, and the drawing tool can animate <i>any</i> algorithm. Nobody has to write special glue code for each person's algorithm.</p>
+
+<h4>⑤ Shared helper code (written once, with unit tests)</h4>
+<p>Some small pieces are needed by several algorithms, so they're written once (each has an owner in 4.2): the grid and its neighbour rule, the distance formulas (octile, straight-line), the line-of-sight check, path length, and a path validity checker ("does this path go through a wall?"). The brief explicitly asks for <b>unit tests on these core parts</b>, so pieces written by different people fit together.</p>
+
+<h4>⑥ Experiment rules</h4>
+<ul>
+  <li>Seeds: runs use seeds <code>0…29</code>.</li>
+  <li>Budget: the same max number of ant walks or max time for every ACO variant (hybrid included, counting its A* work).</li>
+  <li>A timeout for any single run.</li>
+  <li>Results saved as <b>CSV</b> with fixed column names, so one script draws all plots and tables.</li>
+</ul>
+
+<h4>⑦ Repo and Git rules</h4>
+<ul>
+  <li><b>One</b> shared repo. <b>Everyone commits from their own account</b> (it's graded!).</li>
+  <li>Work on branches → pull request → someone else reviews → merge.</li>
+  <li>Commit small and often. Never have one person push everyone's code.</li>
+  <li>Folder layout (each file has one owner, see 4.2):</li>
+</ul>
+<pre>src/core/          grid.py, heuristics.py, geometry.py, movingai.py, result.py
+src/algorithms/    astar.py, jps.py, theta_star.py, aco.py, hybrid_aco_astar.py
+src/viz/           draw.py (pictures + animations)
+experiments/       configs/, run.py, stats.py, plots.py
+tests/             one test file per module
+report/            LaTeX
+data/              downloaded MovingAI maps (+ a download script)</pre>
+
+<h4>⑧ Report and video format</h4>
+<ul>
+  <li><b>LaTeX on Overleaf</b> (recommended by the brief), one shared project. Agree on notation, e.g. always call the start <i>s</i> and the goal <i>g</i>.</li>
+  <li>Video: one shared slide template; each person records their part with their <b>name on screen</b>.</li>
+</ul>
+</div>
+
+<div class="part">
+<h3>4.2 The 5-person split</h3>
+<p>Rule from the brief: <b>each person fully owns at least one part: code + report section + video part.</b> Our split is 4 algorithm owners + 1 experiments/integration owner.</p>
+
+<h4>First, how all the pieces fit together</h4>
+<pre> .map / .scen files (downloaded from MovingAI)
+          |
+          v
+ [ movingai.py ]  reads the files ONCE           (Person 5)
+          |
+          v
+ Grid object  +  list of test cases (start, goal, optimal length)
+          |
+          |   every algorithm asks the Grid: "is this cell free? who are my neighbours?"
+          |   (grid.py, Person 1)
+   +------+----------+---------------+------------------------+
+   v                 v               v                        v
+ A* / JPS         Theta*            ACO               Hybrid ACO-A*
+ (Person 1)       (Person 2)       (Person 3)          (Person 4)
+   |                 |               |                        |
+   +------- all return the same Result (path, length, runtime, ...) ----+
+                                     |
+          +--------------------------+---------------------------+
+          v                                                      v
+ [ run.py ] -> results.csv -> [ stats.py, plots.py ]     [ draw.py ] -> animations
+ (Person 5)                     -> report tables/figures   (Person 2)   for the video</pre>
+
+<div class="box">
+  <b>"Map loader" vs "Grid" — what's the difference?</b><br>
+  Think of a book in a foreign language and a translator.
+  <ul style="margin-bottom:0">
+    <li>The <b>loader</b> (<code>movingai.py</code>, Person 5) is the <b>translator</b>: it opens the text file, reads the header (width, height) and the lines of <code>.</code> and <code>@</code>, and turns them into a Grid object. It also reads the <code>.scen</code> file into a list of test cases. It runs <b>once</b>, before any algorithm starts, and knows everything about MovingAI's file format.</li>
+    <li>The <b>Grid</b> (<code>grid.py</code>, Person 1) is the <b>object every algorithm talks to</b> while searching. It answers questions like <code>is_free(cell)</code> and, most importantly, <code>neighbours(cell)</code>: "which cells can I step to from here, and what does each step cost?" That's where the movement rules of 4.1 ② live (8 directions, 1 vs √2, no corner cutting). It knows nothing about files. It is called <b>millions of times</b>, so it must be correct and fast.</li>
+  </ul>
+  Why separate? The Grid can also be built from a tiny hand-drawn map in a test, e.g. <code>Grid.from_strings(["..#", "...", "#.."])</code>, with no file involved. And if the neighbour rule is wrong, every algorithm is wrong — so it belongs with A*, whose lengths must match MovingAI's optimal values.
+</div>
+
+<h4>Who owns which file</h4>
+<table>
+  <tr><th style="width:24%">File</th><th>What it does, in one sentence</th><th style="width:9%">Owner</th><th style="width:22%">Used by</th></tr>
+  <tr><td><code>core/grid.py</code></td><td>The Grid object: which cells are free, and the neighbours (with step costs) of a cell under our movement rules.</td><td>P1</td><td>Everyone</td></tr>
+  <tr><td><code>core/heuristics.py</code></td><td>Distance guesses: octile (A*'s guess), straight-line (Euclidean), zero.</td><td>P1</td><td>A*, Theta*, ACO, hybrid</td></tr>
+  <tr><td><code>algorithms/astar.py</code></td><td>A*, with an optional weight w (weighted A*).</td><td>P1</td><td>P4 (hybrid), P5 (reference)</td></tr>
+  <tr><td><code>algorithms/jps.py</code></td><td>Jump Point Search (optional).</td><td>P1</td><td>P5</td></tr>
+  <tr><td><code>core/geometry.py</code></td><td>Line-of-sight between two cells, path length, path validity check, turn counting (smoothness).</td><td>P2</td><td>Theta*, P5 (checks every result), ACO</td></tr>
+  <tr><td><code>algorithms/theta_star.py</code></td><td>Basic Theta*.</td><td>P2</td><td>P5</td></tr>
+  <tr><td><code>viz/draw.py</code></td><td>Draws map + paths + explored cells as pictures, and turns a <code>trace</code> into an animation (GIF/MP4).</td><td>P2</td><td>Everyone (video + report figures)</td></tr>
+  <tr><td><code>algorithms/aco.py</code></td><td>Plain ACO on the grid, with "plug-in slots" the hybrid can fill.</td><td>P3</td><td>P4, P5</td></tr>
+  <tr><td><code>algorithms/hybrid_aco_astar.py</code></td><td>Hybrid ACO–A*: fills ACO's plug-in slots with A*-based ingredients.</td><td>P4</td><td>P5</td></tr>
+  <tr><td><code>core/movingai.py</code></td><td>Reads <code>.map</code> files into Grids and <code>.scen</code> files into test cases; downloads our chosen maps.</td><td>P5</td><td>Everyone</td></tr>
+  <tr><td><code>core/result.py</code></td><td>The shared <code>Result</code> and <code>Budget</code> definitions (the "common shape" of 4.1 ④).</td><td>P5 (drafts, all review)</td><td>Everyone</td></tr>
+  <tr><td><code>experiments/*</code></td><td>Runner, configs, statistics, plots.</td><td>P5 (+ each owner's own configs)</td><td>Report</td></tr>
+</table>
+<p class="muted">Note on experiments: Person 5 builds the experiment <b>tools</b> and runs the <b>main comparison</b>. Each algorithm owner uses those tools to run <b>their own ablation / tuning experiments</b> and commits those configs and results. So everyone produces experiment results, not only Person 5.</p>
+
+<!-- ===== P1 ===== -->
+<div class="slice">
+<h4>Person 1 — A* (+ JPS) and the Grid: "the reference"</h4>
+<p><span class="lbl">Builds:</span></p>
+<ol>
+  <li><b>The Grid</b> (<code>grid.py</code>): stores free/wall cells; <code>in_bounds</code>, <code>is_free</code>, <code>neighbours(cell)</code> → list of (next cell, cost 1 or √2), with no corner cutting; <code>Grid.from_strings(...)</code> for tiny test maps.</li>
+  <li><b>Heuristics</b> (<code>heuristics.py</code>): octile distance, straight-line distance, zero.</li>
+  <li><b>A*</b> (<code>astar.py</code>): priority queue with Python's <code>heapq</code>, parent pointers to rebuild the path, counts nodes expanded, records the order cells are explored (<code>trace</code>) for animations. Has an optional <b>weight w</b>: it ranks cells by g + w·h instead of g + h. With w = 1 it's normal A*; with w &gt; 1 it's faster but may return a slightly longer path. Person 4 needs this.</li>
+  <li><b>JPS</b> (optional, <code>jps.py</code>), once A* is done.</li>
+</ol>
+<p><span class="lbl">Tests:</span> neighbours on tiny maps (including a corner-cutting case that must be refused); octile values; <b>A*'s length equals the optimal length in the <code>.scen</code> file</b> for many test cases (the most important test of the whole project).</p>
+<p><span class="lbl">Theory (analysis points):</span></p>
+<ul>
+  <li>① the <b>formal problem definition</b> for the whole report, and why the problem is in P;</li>
+  <li>② A* pseudocode, invariant, stopping rule; proof idea that admissible → optimal, consistent → each cell expanded at most once; weighted A* → path at most w × optimal;</li>
+  <li>③ O(|E| log |V|) time because of the heap, O(|V|) memory.</li>
+</ul>
+<p><span class="lbl">Own experiment:</span> heuristic ablation — zero (= Dijkstra) vs octile vs weighted (w = 1.5, 2) → nodes expanded, runtime, path length. (+ JPS speed-up if done.)</p>
+<p><span class="lbl">Report:</span> "Problem formulation &amp; complexity"; A* (and JPS) in "Algorithms" and "Algorithm analysis".</p>
+<p><span class="lbl">Video (~4–5 min):</span> the problem definition; how A* works with an exploration animation; the optimality proof idea; heuristic ablation result.</p>
+<p><span class="lbl">Hand-offs:</span> Grid + heuristics by <b>end of week 2</b> (everyone waits on this!); A* with weight by week 3 (Person 4 needs it).</p>
+</div>
+
+<!-- ===== P2 ===== -->
+<div class="slice">
+<h4>Person 2 — Theta*, geometry and drawing: "the any-angle challenger"</h4>
+<p><span class="lbl">Builds:</span></p>
+<ol>
+  <li><b>Geometry helpers</b> (<code>geometry.py</code>):
+    <ul>
+      <li><code>line_of_sight(grid, a, b)</code>: "can I go in a straight line from cell a to cell b without touching a wall?" (walk through the cells the line crosses).</li>
+      <li><code>path_length(path)</code>: sum of straight distances between consecutive points. Works for grid paths and any-angle paths.</li>
+      <li><code>is_valid_path(grid, path)</code>: checks no step or segment goes through a wall. Person 5 runs it on <b>every</b> result, so a buggy algorithm can't sneak in a fake short path.</li>
+      <li>Smoothness: number of turns and total turning angle.</li>
+    </ul>
+  </li>
+  <li><b>Basic Theta*</b> (<code>theta_star.py</code>): A*, except when it reaches a neighbour it first checks whether the current cell's parent can see that neighbour directly; if yes, it links them with one straight segment.</li>
+  <li><b>Drawing tool</b> (<code>draw.py</code>): pictures of map + path(s) + explored cells, and animations built from a Result's <code>trace</code>. Everyone uses it for the video and report figures.</li>
+</ol>
+<p><span class="lbl">Tests:</span> line-of-sight on hand-made cases (clear, blocked, squeezing past a corner); path_length on known paths; is_valid_path rejects a path through a wall; Theta* returns valid paths, and a straight line on an empty map.</p>
+<p><span class="lbl">Theory:</span> ② Theta* pseudocode; complete but not optimal, with the <b>counter-example</b> drawn on a small map; ③ complexity, including the cost of the line-of-sight check at each step; ⑥ the "negative gap" issue: Theta* can be shorter than 8-direction A* because it moves differently. Decide and explain how we report it, e.g. gap vs A* plus a note, or compare Theta* with A* + post-smoothing.</p>
+<p><span class="lbl">Own experiment:</span> length and smoothness of Theta* vs A* (and optionally A* + post-smoothing); extra runtime caused by line-of-sight checks.</p>
+<p><span class="lbl">Report:</span> Theta* in "Algorithms" and "Algorithm analysis"; the smoothness metric definition.</p>
+<p><span class="lbl">Video (~4–5 min):</span> the any-angle idea; the counter-example; side-by-side picture of A* zig-zag vs Theta* straight path.</p>
+<p><span class="lbl">Hand-offs:</span> geometry by end of week 2; Theta* by week 3; drawing tool usable by week 4.</p>
+</div>
+
+<!-- ===== P3 ===== -->
+<div class="slice">
+<h4>Person 3 — ACO: "the ants"</h4>
+<p><span class="lbl">Builds</span> (<code>aco.py</code>):</p>
+<ol>
+  <li><b>One ant's walk:</b> start at S; at each step pick a free neighbour at random, with probability ∝ (pheromone)<sup>α</sup> × (hint)<sup>β</sup>.
+      The hint in plain ACO is the <b>straight-line distance to the goal</b> (closer = more attractive). It ignores walls, which is exactly why ants get lost behind them.
+      An ant doesn't step on a cell it already visited in this walk; if it gets stuck (no free unvisited neighbour) or exceeds a step limit, the walk fails. Document the choice.</li>
+  <li><b>Loop removal</b> on successful paths.</li>
+  <li><b>Pheromone update</b> after each round of ants: evaporate everywhere (rate ρ), then add pheromone on the best path (more for shorter paths). Keep pheromone between a min and a max (the "MAX–MIN" style, which is the kind of ACO the convergence paper covers).</li>
+  <li><b>Budget and bookkeeping:</b> stop at max ant walks or max time; 1 evaluation = 1 ant walk; record <code>history</code> (time, best length so far); use the seed for all randomness; save the pheromone map in <code>trace</code> for animations.</li>
+  <li><b>Plug-in slots for Person 4</b> (agree on these together in week 2): (a) a replaceable hint function, (b) optional starting pheromone, (c) an optional "improve the best path" step after each round. Plain ACO leaves them empty/default.</li>
+</ol>
+<p><span class="lbl">Tests:</span> same seed → identical result; every returned path is valid; on a tiny open map it finds the optimal path; pheromone always stays between min and max.</p>
+<p><span class="lbl">Theory:</span> ② pseudocode; guarantee type = none in limited time; the convergence result and what it really means (because pheromone never drops to 0, every path keeps some chance of being tried, so the optimum is eventually found — but pure random search has that property too, and nothing is said about speed); ③ cost per round ≈ (#ants) × (max steps) × 8 neighbours, memory = one pheromone value per move; ⑤ parameter sensitivity.</p>
+<p><span class="lbl">Own experiment:</span> parameter tuning on the <b>tuning set only</b> (α, β, ρ, number of ants); sensitivity plots; β = 0 ablation (no hint at all).</p>
+<p><span class="lbl">Report:</span> ACO in "Algorithms" and "Algorithm analysis"; a "parameter tuning" subsection in "Experiments".</p>
+<p><span class="lbl">Video (~4–5 min):</span> real ants → artificial ants; pheromone map animation; meaning of the convergence result; tuning results.</p>
+<p><span class="lbl">Hand-offs:</span> plug-in slots agreed with P4 in week 2; first ACO on tiny maps in week 3; full version on all maps in week 4.</p>
+</div>
+
+<!-- ===== P4 ===== -->
+<div class="slice">
+<h4>Person 4 — Hybrid ACO–A* (+ No Free Lunch): "the mixer"</h4>
+<p><b>The idea in plain words:</b> plain ACO wanders because its hint ignores walls. The hybrid lets the ants borrow A*'s tools at 3 points. Each tool is an "ingredient" that can be switched on or off, and they go into Person 3's plug-in slots:</p>
+<table>
+  <tr><th style="width:24%">Ingredient</th><th>What it does</th><th style="width:28%">Plug-in slot</th></tr>
+  <tr><td><b>A. Wall-aware hint</b></td><td>Run one search backwards from the goal (A* machinery with a zero guess, i.e. Dijkstra) over the whole map. This gives every cell its <b>true walking distance to the goal</b>, walls included. The ants use it as their hint instead of the straight-line distance.</td><td>(a) hint function</td></tr>
+  <tr><td><b>B. Pheromone seeding</b></td><td>Run a fast <b>weighted A*</b> (e.g. w = 2) once. It returns a quick path that may not be the best. Put extra starting pheromone on it, so the ants begin near a good route instead of from nothing.</td><td>(b) starting pheromone</td></tr>
+  <tr><td><b>C. A* repair</b></td><td>After each round, take the best ant path, pick two cells on it, and run a small A* between them. If A* finds a shorter piece, replace that piece.</td><td>(c) improve-best-path step</td></tr>
+</table>
+<p><span class="lbl">Builds</span> (<code>hybrid_aco_astar.py</code>, using Person 3's <code>aco.py</code> and Person 1's <code>astar.py</code>):</p>
+<ol>
+  <li>The distance map for ingredient A (backward Dijkstra from the goal).</li>
+  <li>The three ingredients as plug-ins, each with an on/off switch.</li>
+  <li><b>Fair accounting:</b> the time and node expansions of the A* parts are <b>added</b> to the hybrid's cost, so it doesn't get "free" help in the comparison.</li>
+  <li>Experiment configs for the on/off combinations.</li>
+</ol>
+<p><span class="lbl">Tests:</span> the distance map's value at the start equals A*'s optimal length; with all ingredients <b>off</b>, the hybrid gives exactly the same result as plain ACO for the same seed; repair never makes a path longer and never makes it invalid.</p>
+<p><span class="lbl">Theory:</span></p>
+<ul>
+  <li>② <b>A real guarantee for the hybrid:</b> with ingredient B and "always keep the best path found", the final path is never longer than the seed path, which is at most w × optimal (Person 1's weighted A* result). So the hybrid is <b>bounded-suboptimal</b>, unlike plain ACO.</li>
+  <li>③ cost = one-time A* preprocessing (O(|E| log |V|)) + the ACO rounds.</li>
+  <li>⑤ the main ablation: each ingredient on/off.</li>
+  <li><b>The honest critical point:</b> ingredient A's distance map already contains the optimal answer — just walking "downhill" on it from the start gives the shortest path. So the more A* we put in, the better the ants look, but at some point ACO adds nothing that A* didn't already do. Showing <i>where</i> that point is, is the interesting result.</li>
+  <li><b>No Free Lunch theorem:</b> what it says; why it does <i>not</i> mean "all algorithms are equal on our problem" (our grid problem has structure that A* exploits); how hybridizing = injecting problem knowledge into a general-purpose method.</li>
+</ul>
+<p><span class="lbl">Own experiment:</span> the ingredient ablation; gap of plain ACO vs hybrid vs A*; cost–time curves of plain ACO vs hybrid.</p>
+<p><span class="lbl">Report:</span> the "Extensions / improvements" section (this is our +1 bonus); the No Free Lunch part of the discussion in "Conclusion &amp; limitations" (together with the leader).</p>
+<p><span class="lbl">Video (~4–5 min):</span> why plain ACO struggles; the three ingredients; ablation results; No Free Lunch and the critical conclusion.</p>
+<p><span class="lbl">Hand-offs and waiting time:</span> needs P3's plug-in slots (weeks 3–4) and P1's weighted A* (week 3). Until then: build the distance map (only needs the Grid), read the hybrid papers and No Free Lunch, write the theory, and design the ablation experiments.</p>
+</div>
+
+<!-- ===== P5 ===== -->
+<div class="slice">
+<h4>Person 5 — Experiments &amp; integration: "the referee"</h4>
+<p><span class="lbl">Builds:</span></p>
+<ol>
+  <li><b>MovingAI loader</b> (<code>movingai.py</code>): read a <code>.map</code> file → Grid (using Person 1's Grid); read a <code>.scen</code> file → list of test cases (bucket, start, goal, optimal length); a script that downloads exactly our chosen maps (4.1 ③).</li>
+  <li><b>The common shape</b> (<code>result.py</code>): the <code>Result</code> and <code>Budget</code> definitions, plus a list of algorithms by name so the runner can call "astar", "aco", … Draft it in week 1, everyone reviews.</li>
+  <li><b>Runner</b> (<code>run.py</code>): for each algorithm × test case × seed → call <code>solve</code>, check the path with <code>is_valid_path</code>, compute the gap against the optimal length, write one CSV row. Must handle timeouts and be able to resume after a crash (long runs!).</li>
+  <li><b>Statistics</b> (<code>stats.py</code>): median/IQR, mean ± 95% CI, Wilcoxon signed-rank (same test cases, paired) or Mann–Whitney.</li>
+  <li><b>Plots</b> (<code>plots.py</code>): box plots per family; gap vs wall % / room size; success rate; cost–time curves; log–log scaling plot using the street maps (256 / 512 / 1024).</li>
+  <li><b>Profiling</b> runs with <code>cProfile</code>.</li>
+  <li><b>Reproducibility:</b> README, <code>requirements.txt</code>, one command that reproduces all results; hardware/version log; the clean-machine re-run in week 8.</li>
+</ol>
+<p><span class="lbl">Tests:</span> loader reads <code>arena.map</code> with the right size and walls; <code>.scen</code> parsing; runner works with a tiny fake algorithm; stats functions give known answers on known numbers.</p>
+<p><span class="lbl">Theory:</span> ④ log–log plots with fitted slopes compared against each owner's Big-O, plus the profiling breakdown; ⑥ gap tables; the statistical verdicts ("is the difference real?").</p>
+<p><span class="lbl">Report:</span> the "Experiments" section (benchmark, protocol, budgets, main results, hardware table, reproducibility).</p>
+<p><span class="lbl">Video (~4–5 min):</span> benchmark and protocol; main results; statistical verdict; scaling plot.</p>
+<p><span class="lbl">Hand-offs:</span> loader + common shape by end of week 2; runner by week 3 (first timing of a few ACO runs to size the experiment budget); stats/plots by week 4; main runs in week 5.</p>
+</div>
+
+<p><b>Team leader:</b> any one member, on top of their slice. Coordinates, writes the <b>Introduction</b> and <b>Conclusion</b> (with everyone's input), assembles the Appendix (contribution table, AI declaration), and submits on LMS.
+<b>Overview section (10% of grade):</b> each member writes 1–2 paragraphs about their own algorithm family; the leader merges them. GA and PSO are described here (by P3/P4) even though we don't implement them.</p>
+
+<h3>4.3 Is it balanced? Quick check</h3>
+<table>
+  <tr><th style="width:15%">Member</th><th>Code</th><th>Analysis points</th><th>Own experiment</th><th>Report section</th><th style="width:9%">Video</th></tr>
+  <tr><td>P1 A*/JPS</td><td>grid, heuristics, A*, (JPS)</td><td>① ② ③</td><td>heuristic ablation</td><td>Problem formulation; A*</td><td>≥ 4 min</td></tr>
+  <tr><td>P2 Theta*</td><td>geometry, Theta*, drawing tool</td><td>② ③ ⑥ + counter-example</td><td>length &amp; smoothness vs A*</td><td>Theta*</td><td>≥ 4 min</td></tr>
+  <tr><td>P3 ACO</td><td>ACO + plug-in slots</td><td>② ③ ⑤ + convergence</td><td>tuning &amp; sensitivity</td><td>ACO; tuning</td><td>≥ 4 min</td></tr>
+  <tr><td>P4 Hybrid</td><td>distance map, 3 ingredients</td><td>② ③ ⑤ + NFL</td><td>ingredient ablation</td><td>Extensions; NFL discussion</td><td>≥ 4 min</td></tr>
+  <tr><td>P5 Experiments</td><td>loader, common shape, runner, stats, plots</td><td>④ ⑥</td><td>main comparison, scaling</td><td>Experiments</td><td>≥ 4 min</td></tr>
+</table>
+<p>All 6 analysis points are covered, and everyone has code + commits + their own experiment + a report section + a video part. The minimum requirement is met by A* + Theta* + ACO; the hybrid is our extension for the +1 bonus.</p>
+<div class="box warn">
+  <b>Watch out for:</b>
+  <ul style="margin-bottom:0">
+    <li><b>P1 risk:</b> A* by itself is small. That's why P1 also owns the Grid, the heuristics, the problem formulation and (optionally) JPS.</li>
+    <li><b>P4 risk:</b> P4 depends on P3's ACO and P1's weighted A*. The plug-in slots must be agreed in week 2, and P4 has independent work (distance map, theory) to do while waiting.</li>
+    <li><b>P5 risk:</b> P5 depends on everyone's code arriving on time. All algorithms should run through the common shape by <b>week 4</b>.</li>
+  </ul>
+</div>
+<p><b>Further optional extension</b> (only if we're ahead after week 5): 3D drone path with PSO/SPSO, or a GA — the "metaheuristics win here" side of the story.</p>
+
+<h3>4.4 The one dependency to respect: shared core first</h3>
+<p>Everyone needs the shared core before their own algorithm can be tested. So weeks 1–2 look like this:</p>
+<ul>
+  <li><b>P1:</b> Grid + neighbours + heuristics (+ tests) — the most urgent piece</li>
+  <li><b>P2:</b> line-of-sight + path length + path validity (+ tests)</li>
+  <li><b>P5:</b> MovingAI loader + <code>Result</code>/<code>Budget</code> common shape + runner skeleton</li>
+  <li><b>P3 + P4 together:</b> read the ACO material, write ACO pseudocode, agree on the 3 plug-in slots. P3 designs the ant walk (stuck ants, loops); P4 starts the distance map.</li>
+</ul>
+<p>After that, everyone works in parallel on their own files.</p>
+</div>
+
+<!-- ============================== PART 5 ============================== -->
+<div class="part">
+<h2>Part 5 — Week-by-week plan and first steps</h2>
+
+<h3>5.1 First, find our real deadline</h3>
+<p>The only hard rule is: <b>submit at least 2 days before the final exam.</b> Late = −10% per day.</p>
+<ol>
+  <li>Find the exam date → subtract 2 days → that's the <b>official deadline</b>.</li>
+  <li>Set our <b>internal deadline 3–4 days earlier.</b> Video export, uploads and "it doesn't run on my laptop" always take longer than expected.</li>
+  <li>Count backwards to get the real number of weeks. The plan below assumes <b>8</b>. With 6, squeeze weeks 4–6 together.</li>
+</ol>
+
+<h3>5.2 Week-by-week plan</h3>
+<table class="compact">
+  <tr><th style="width:6%">Week</th><th style="width:14%">Goal</th><th>What happens</th><th style="width:22%">Checkpoint at end of week</th></tr>
+  <tr><td>1</td><td>Get organized</td><td>Kickoff meeting. Agree on the team contract (Part 4.1). Create the repo and Overleaf. <b>Everyone</b> reads the basics (A* tutorial + ACO intro slides). P5 drafts the common shape.</td><td>Repo exists, everyone has made 1 commit, slices assigned</td></tr>
+  <tr><td>2</td><td>Shared core</td><td>P1: Grid + neighbours + heuristics. P2: line-of-sight + path length + validity. P5: loader + common shape + runner skeleton. P3 + P4: ACO pseudocode and plug-in slots agreed; P4 starts the distance map. <b>Unit tests for all core pieces.</b></td><td>Core tests pass; a map loads and prints</td></tr>
+  <tr><td>3</td><td>First baseline</td><td>P1: <b>A* working</b>, lengths match MovingAI's optimal values; weighted A* ready. P2: Theta* working. P5: runner runs A* + Theta* on all maps → first CSV + first plot; times a few ACO runs. P3: first ACO on tiny maps. P4: ingredient A on tiny maps. Everyone drafts their theory (①②③).</td><td><b>Baseline results exist</b> (the brief's suggested milestone)</td></tr>
+  <tr><td>4</td><td>Everything runs</td><td>ACO and hybrid work on all maps. Parameter tuning <b>only on the tuning set</b>. P2's drawing tool usable. P5 finishes stats + plotting scripts. <b>Freeze the common shape</b>: no more changes to <code>solve()</code>.</td><td>All algorithms run through one command</td></tr>
+  <tr><td>5</td><td>Main experiments</td><td>Full runs: every algorithm × report maps × 30 seeds. Each owner's own experiments (heuristic ablation, smoothness, ACO sensitivity, hybrid ingredient ablation). Scaling runs on street maps. Profiling.</td><td>Raw CSVs for all experiments</td></tr>
+  <tr><td>6</td><td>Make sense of results</td><td>Statistics tests, gap tables, final plots. Compare with numbers in the papers and explain differences. Report sections drafted by each owner.</td><td><b>Main experiments done</b> (the brief's milestone)</td></tr>
+  <tr><td>7</td><td>Write + record</td><td>Polish the report. Shared slide template; each person writes a script and records their ≥ 4-minute part, using animations from the drawing tool.</td><td>Full report draft + all video parts recorded</td></tr>
+  <tr><td>8</td><td>Ship it</td><td><b>Someone runs everything from the README on a clean machine.</b> Fix what breaks. Edit the video into one file (20–25 min). Appendix: who did what, % contribution signed off by all, AI usage. Submit.</td><td><b>Submitted on LMS</b>, with buffer days left</td></tr>
+</table>
+
+<h3>5.3 Agenda for the first team meeting (~90 minutes)</h3>
+<ol>
+  <li><b>Shared understanding (15 min).</b> Walk through Part 1: <i>"Compare two families fairly, try mixing them, explain why with theory and statistics. A* is expected to win on grids, and that's fine."</i></li>
+  <li><b>Roles (10 min).</b> Pick the <b>team leader</b> and the <b>integration owner</b> (Person 5 is the natural fit for the latter).</li>
+  <li><b>Slices (15 min).</b> Assign P1–P5 by interest. Rough guide: likes theory/proofs → P1 or P2; likes tinkering/randomness → P3 or P4; likes data/plots/organizing → P5.</li>
+  <li><b>Team contract (30 min).</b> Go through Part 4.1 ①–⑧. Already decided: Python, MovingAI movement rule, Random + Room maps, hybrid ACO–A* as extension. Still to confirm: seeds 0–29, CSV columns, budget per ACO run, branches + pull requests, LaTeX on Overleaf.</li>
+  <li><b>Deadlines (10 min).</b> Compute the real submission date and the internal deadline. Write the week-by-week checkpoints into a shared calendar or doc.</li>
+  <li><b>Logistics (10 min).</b> Repo link, Overleaf link, chat group, a <b>fixed weekly 30-minute meeting</b> to check progress against the checkpoint table.</li>
+</ol>
+<div class="box ok"><b>Leave the meeting with:</b> every person knowing their slice and their week-1 task.</div>
+
+<h3>5.4 First steps for every member (next few days)</h3>
+<p>Nobody needs to wait for the meeting:</p>
+<ol>
+  <li><b>Setup (30 min):</b> install Python 3.10+, Git, VS Code. Make sure you have a GitHub account. <b>Your own</b> account is what gets graded.</li>
+  <li><b>Learn A* the friendly way (1–2 h):</b> Red Blob Games' <i>"Introduction to A*"</i> (redblobgames.com) has interactive pictures. It's the best beginner resource out there.</li>
+  <li><b>Learn ACO the friendly way (1 h):</b> <code>docs/Ant_Colony_optimization.pdf</code> (the intro slides).</li>
+  <li><b>Look at real data (15 min):</b> download one map and its <code>.scen</code> file from movingai.com/benchmarks/grids (e.g. <code>8room_000</code>). Open them in a text editor: the map is literally a picture made of characters, and each line of the <code>.scen</code> file is "start, goal, optimal length" (plus a few extra fields).</li>
+  <li><b>Hands-on (optional, highly recommended):</b> write a tiny A* on a hand-made 5×5 grid in Python, even with AI help, and make sure you can explain every line. Nothing removes the fear faster than seeing it work once.</li>
+  <li><b>Pick your preferred slice</b> before the meeting.</li>
+</ol>
+
+<h3>5.5 Common traps (learned the hard way by many teams)</h3>
+<ul>
+  <li><b>Starting experiments in week 6.</b> 30 runs × many maps × slow Python ACO can take <i>hours</i>. Get the runner working by week 3–4.</li>
+  <li><b>One person writes most of the code.</b> Everyone's personal score depends on <b>their own commits</b>.</li>
+  <li><b>Seeds added later.</b> Fix seeds from the first experiment; otherwise old results can't be reproduced.</li>
+  <li><b>Unfair comparison.</b> E.g. ACO tuned on the same maps we report on, different budgets per algorithm, or the hybrid's A* work not counted in its cost.</li>
+  <li><b>Saying "ACO is worse" without a statistics test.</b> The brief requires Wilcoxon / Mann–Whitney.</li>
+  <li><b>Recording the video on the last day.</b> It's 25% of the grade, and each person must explain <i>their</i> part (proof, complexity) clearly.</li>
+  <li><b>Not understanding AI-written code.</b> The brief allows AI use, but everyone must be able to explain their part in the video, and AI use must be declared in the appendix.</li>
+</ul>
+
+<footer class="note">
+  Based on the course brief "Advanced Algorithms — Danh sách chủ đề Bài tập lớn" (Topic 4), the papers in our <code>docs/</code> folder, and the MovingAI benchmark website (map list and file-format page).
+  Decided by the team: Python, Random + Room map families, hybrid ACO–A* as Person 4's part. The rest of the split, file layout, timeline and defaults are suggestions to discuss.
+  When in doubt, the original brief takes precedence.
+</footer>
+</div>
+
+</body>
+</html>
