@@ -1,5 +1,6 @@
 """Core grid, geometry, heuristics, benchmark loader, and result interfaces."""
 
+from src.core.grid import Grid
 from src.core.result import (
     Budget,
     Cell,
@@ -14,6 +15,7 @@ from src.core.result import (
 __all__ = [
     "Budget",
     "Cell",
+    "Grid",
     "HistoryEntry",
     "Result",
     "Solver",
