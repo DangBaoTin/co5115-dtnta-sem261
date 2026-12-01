@@ -1,0 +1,12 @@
+{
+  "family": "fixture",
+  "map": "../../tests/fixtures/tiny.map",
+  "scen": "../../tests/fixtures/tiny.map.scen",
+  "case_ids": [0],
+  "algorithm": "astar",
+  "seeds": [7],
+  "budget": {
+    "max_evals": 100,
+    "max_time": 1.0
+  }
+}
