@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,10 +24,64 @@ class Scenario:
 
 
 def load_map(path: str | Path) -> Grid:
-    """Load a MovingAI ``.map`` file into a ``Grid``."""
-    raise NotImplementedError("load_map is owned by P5 and not implemented yet.")
+    """Read an octile map using the terrain rules defined by Grid."""
+    path = Path(path)
+    with path.open(encoding="utf-8-sig") as stream:
+        if stream.readline().split() != ["type", "octile"]:
+            raise ValueError(f"{path}:1: expected 'type octile'")
+
+        dimensions = {}
+        for line_no in (2, 3):
+            fields = stream.readline().split()
+            if len(fields) != 2 or fields[0] not in {"width", "height"}:
+                raise ValueError(f"{path}:{line_no}: expected width or height")
+            key, value = fields
+            if key in dimensions or not value.isascii() or not value.isdecimal() or int(value) <= 0:
+                raise ValueError(f"{path}:{line_no}: invalid or repeated {key}: {value}")
+            dimensions[key] = int(value)
+
+        if stream.readline().strip() != "map":
+            raise ValueError(f"{path}:4: expected 'map' before terrain rows")
+        rows = [line.rstrip("\r\n") for line in stream]
+
+    width, height = dimensions["width"], dimensions["height"]
+    if len(rows) != height:
+        raise ValueError(f"{path}: expected {height} terrain rows, got {len(rows)}")
+    for line_no, row in enumerate(rows, start=5):
+        if len(row) != width:
+            raise ValueError(f"{path}:{line_no}: expected width {width}, got {len(row)}")
+    try:
+        return Grid.from_strings(rows)
+    except ValueError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
 
 
 def load_scen(path: str | Path) -> list[Scenario]:
-    """Load all ``Scenario`` entries from a MovingAI ``.scen`` file."""
-    raise NotImplementedError("load_scen is owned by P5 and not implemented yet.")
+    """Read version 1 scenarios in file order, using (x, y) coordinates."""
+    path = Path(path)
+    scenarios = []
+    with path.open(encoding="utf-8-sig") as stream:
+        if stream.readline().split() != ["version", "1"]:
+            raise ValueError(f"{path}:1: expected 'version 1'")
+        for line_no, line in enumerate(stream, start=2):
+            fields = line.split()
+            if not fields:
+                continue
+            where = f"{path}:{line_no}"
+            if len(fields) != 9:
+                raise ValueError(f"{where}: expected 9 fields, got {len(fields)}")
+            try:
+                bucket = int(fields[0])
+                width, height, sx, sy, gx, gy = map(int, fields[2:8])
+                length = float(fields[8])
+            except ValueError as exc:
+                raise ValueError(f"{where}: invalid numeric field: {exc}") from exc
+            if bucket < 0 or width <= 0 or height <= 0:
+                raise ValueError(f"{where}: invalid bucket or map dimensions")
+            if not (0 <= sx < width and 0 <= sy < height and
+                    0 <= gx < width and 0 <= gy < height):
+                raise ValueError(f"{where}: start or goal outside {width} x {height} map")
+            if not math.isfinite(length) or length < 0:
+                raise ValueError(f"{where}: optimal length must be finite and nonnegative")
+            scenarios.append(Scenario(bucket, fields[1], width, height, (sx, sy), (gx, gy), length))
+    return scenarios
