@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from src.core.movingai import Scenario, load_map, load_scen
+from src.core.movingai import Scenario, load_map, load_scen, validate_scenario
 
 
 class TestMovingAI(unittest.TestCase):
@@ -37,9 +37,24 @@ class TestMovingAI(unittest.TestCase):
         path = self.write("tiny.map.scen", "version 1\n2\ttiny.map\t4\t3\t3\t1\t2\t2\t1.41421356\n"
                           "\n0 tiny.map 4 3 1 2 1 2 0")
         self.assertEqual(load_scen(str(path)), [
-            Scenario(2, "tiny.map", 4, 3, (3, 1), (2, 2), 1.41421356),
-            Scenario(0, "tiny.map", 4, 3, (1, 2), (1, 2), 0.0),
+            Scenario(2, "tiny.map", 4, 3, (3, 1), (2, 2), 1.41421356, case_id=0),
+            Scenario(0, "tiny.map", 4, 3, (1, 2), (1, 2), 0.0, case_id=1),
         ])
+
+    def test_across_the_cape(self):
+        path = Path(__file__).resolve().parents[1] / "data/maps/examples/AcrosstheCape.map"
+        if not path.is_file() or not path.with_suffix(".map.scen").is_file():
+            self.skipTest("Local Across the Cape pair is not installed")
+        grid = load_map(path)
+        scenarios = load_scen(path.with_suffix(".map.scen"))
+        self.assertEqual((grid.width, grid.height, len(scenarios)), (768, 768, 3150))
+        self.assertEqual(scenarios[0], Scenario(
+            0, path.name, 768, 768, (381, 398), (379, 398), 2.0, case_id=0,
+        ))
+        for scenario in scenarios:
+            validate_scenario(path, grid, scenario)
+        self.assertEqual(dict(grid.neighbours((381, 398)))[(380, 398)], 1.0)
+        self.assertEqual(dict(grid.neighbours((380, 398)))[(379, 398)], 1.0)
 
     def test_empty_scenarios_and_unknown_version(self):
         self.assertEqual(load_scen(self.write("empty.scen", "version 1\n")), [])

@@ -1,0 +1,64 @@
+\subsection{Benchmarks and protocol}
+
+The main benchmark uses nine MovingAI Random maps and twelve Rooms maps
+\cite{sturtevant2012benchmarks}.
+Each map contributes six fixed cases, with two cases each from the short,
+medium, and long distance groups. Every solver uses the same map and case IDs.
+ACO and Hybrid ACO--A* use seeds 0 through 29 on each case. Deterministic
+solvers contribute one quality observation per case. Further repetitions
+contribute runtime samples. The separate tuning maps are used to choose
+parameters before collecting the main results.
+
+The runner validates endpoints, movement, and path length for every reported
+solution. Grid solvers must follow adjacent grid edges under the no-corner-cutting
+rule. Theta* may use longer segments when line of sight permits them. Unweighted
+A* path lengths must agree with MovingAI within absolute tolerance
+\(10^{-6}\) or relative tolerance \(10^{-9}\).
+Timing covers the full solver call, including hybrid preprocessing.
+The experiment configuration records the evaluation and wall-clock budgets.
+
+\subsection{Metrics and statistical analysis}
+
+We report the number of primary attempts and valid solutions by algorithm,
+configuration, and map family. The success rate uses all primary attempts,
+including timeouts and failures. Path length and gap summaries use validated
+solutions with the required reference data. We report the median and
+interquartile range along with the number of observations for each metric.
+Search work is reported as expanded nodes or ant-walk evaluations, as applicable.
+
+For a validated path of length \(L\) and a matched 8-connected A* length
+\(L_{A^*}>0\), the gap is
+\[
+  100\,\frac{L-L_{A^*}}{L_{A^*}}.
+\]
+For a same-cell case, the path length must be zero and the percentage is
+omitted. Theta* can have a negative gap because its movement model permits
+any-angle segments.
+
+Within each map family, we reduce multiple valid seeds for a solver and case
+to the median path length. We pair cases with valid observations from both
+solvers and use a two-sided Wilcoxon signed-rank test. Each result includes
+the number of valid pairs, the number of nonzero differences, and the
+Holm-adjusted p-value within that family. The paired quality comparison is
+interpreted together with success rates.
+
+\subsection{Scaling, profiling, and reproduction}
+
+The scaling run uses the 256-, 512-, and 1024-cell versions of Berlin.
+For each algorithm and size, we first find the median successful runtime per
+case and then take the median across cases. We fit a line to the logarithms of
+side length and runtime. The slope is an empirical exponent over these map
+sizes. For comparison with the algorithm analysis, a square map of side
+\(s\) contains \(s^2\) cells and its 8-connected grid has \(O(s^2)\) edges.
+The scaling table includes the number of successfully timed cases at each size.
+
+We collect cProfile data in separate runs. The hotspot table gives each
+function's call count, time in the function body, and cumulative time with
+callees. Python allocation peaks are measured separately with
+\texttt{tracemalloc}. Each benchmark CSV is accompanied by the configuration,
+code and input fingerprints, hardware and software versions, and measurement
+method. This metadata records the CPU model, installed RAM, operating system,
+Python version, and relevant package versions.
+
+% Add the measured tables, figures, hardware snapshot, and hotspot discussion
+% here after the main benchmark has produced validated solver results.

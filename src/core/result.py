@@ -30,7 +30,7 @@ class Budget:
     def __post_init__(self) -> None:
         if self.max_evals is not None and self.max_evals <= 0:
             raise ValueError(f"max_evals must be > 0, got {self.max_evals}")
-        if self.max_time is not None and self.max_time <= 0:
+        if self.max_time is not None and (not math.isfinite(self.max_time) or self.max_time <= 0):
             raise ValueError(f"max_time must be > 0, got {self.max_time}")
 
 
@@ -46,6 +46,7 @@ class Result:
     evaluations: int = 0
     history: list[HistoryEntry] = field(default_factory=list)
     trace: Any | None = None
+    stop_reason: str | None = None
 
 
 @runtime_checkable

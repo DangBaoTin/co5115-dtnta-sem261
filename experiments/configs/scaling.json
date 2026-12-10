@@ -1,0 +1,20 @@
+{
+  "benchmark": "scaling",
+  "budget": {"max_evals": 10000, "max_time": 5.0},
+  "instances": [
+    {"family": "street", "map": "../../data/maps/scaling/Berlin_0_256.map",
+     "case_groups": {"short": [80, 81], "medium": [280, 281], "long": [520, 521]}},
+    {"family": "street", "map": "../../data/maps/scaling/Berlin_0_512.map",
+     "case_groups": {"short": [160, 161], "medium": [560, 561], "long": [1040, 1041]}},
+    {"family": "street", "map": "../../data/maps/scaling/Berlin_0_1024.map",
+     "case_groups": {"short": [320, 321], "medium": [1120, 1121], "long": [2080, 2081]}}
+  ],
+  "solvers": [
+    {"algorithm": "astar", "params": {"w": 1}, "timing_repetitions": 3},
+    {"algorithm": "theta_star", "timing_repetitions": 3},
+    {"algorithm": "aco", "seeds": [0, 1, 2]},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2], "params": {
+      "use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true
+    }}
+  ]
+}
