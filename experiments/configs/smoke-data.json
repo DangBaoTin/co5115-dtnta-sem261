@@ -1,0 +1,11 @@
+{
+  "budget": {"max_evals":100,"max_time":1},
+  "instances": [
+    {"family": "fixture", "map": "../../tests/fixtures/tiny.map", "case_ids": [0]},
+    {"family": "example", "map": "../../data/maps/examples/AcrosstheCape.map", "case_ids": [0]},
+    {"family": "random", "map": "../../data/maps/tuning/random512-10-0.map", "case_ids": [0,1]}
+  ],
+  "solvers": [
+    {"algorithm": "astar"}
+  ]
+}

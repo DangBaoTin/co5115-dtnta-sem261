@@ -102,8 +102,11 @@ class TestAlgorithmRegistryAndCommonShape(unittest.TestCase):
                 bound_min = sig.bind(dummy_grid, (0, 0), (0, 0))
                 self.assertIs(bound_min.arguments["grid"], dummy_grid)
 
-                with self.assertRaises(NotImplementedError):
-                    solver(dummy_grid, (0, 0), (0, 0), seed=7, budget=budget)
+                try:
+                    result = solver(dummy_grid, (0, 0), (0, 0), seed=7, budget=budget)
+                except NotImplementedError:
+                    continue
+                self.assertIsInstance(result, Result)
 
     def test_register_custom_solver(self) -> None:
         def fake_solver(

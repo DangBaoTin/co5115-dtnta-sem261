@@ -27,7 +27,7 @@ data/**/*.map
 data/**/*.scen
 data/*.map
 data/*.scen
-data/*.zip
+data/**/*.zip
 results/
 
 # Pytest, type-checking, linting & IDE

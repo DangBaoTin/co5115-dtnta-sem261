@@ -106,7 +106,65 @@ solver = get_algorithm("astar")
 
 ---
 
-## 4. Git Workflow
+## 4. Run Experiments
+
+Run these commands from the repository root. For the first smoke run, put the provided Across the Cape pair in `data/maps/examples/` and download one Random pair.
+
+```bash
+python -m data.download_maps --set tuning --map random512-10-0
+python -m experiments.run experiments/configs/smoke-data.json --check
+python -m experiments.run experiments/configs/smoke-data.json results/smoke.csv
+```
+
+The smoke config uses the fixture and two real maps, including Across the Cape case 0 with expected length `2.0`. The fixture-only config is `experiments/configs/smoke.json`. A solver stub produces a CSV row with `status=not_implemented`.
+
+When the team's solvers are ready, download the report set and run the fixed benchmark.
+
+```bash
+python -m data.download_maps --set report
+python -m experiments.run experiments/configs/report.json results/report.csv
+```
+
+Rerun the same command to resume. Changing solver parameters, budget, inputs, or code creates new run IDs. Use a fresh CSV for a new report campaign to keep all its rows on the same code revision. Run with `--measure-memory` and a separate output CSV to collect Python allocation peaks via `tracemalloc`. Match measurement and timing rows on `trial_id`. The runner measures elapsed time around the entire solver call, including hybrid preparation. Configuration snapshots and history files are stored beside the CSV.
+
+The [experiment config guide](experiments/configs/README.md) documents the solver contract, fixed cases, and result fields. The [data guide](data/README.md) documents the downloader and terrain rules.
+
+---
+
+## 5. Statistics, Figures, and Profiling
+
+Run the analysis on the smoke CSV or your own timing results.
+
+```bash
+python -m experiments.plots results/smoke.csv results/smoke-analysis
+python -m experiments.profile experiments/configs/smoke-data.json results/profile-across --algorithm astar --map AcrosstheCape --case-id 0
+```
+
+For a report run, collect the Berlin scaling timings and memory pass separately, then combine the outputs.
+
+```bash
+python -m data.download_maps --set scaling
+python -m experiments.run experiments/configs/scaling.json results/scaling.csv
+python -m experiments.run experiments/configs/report.json results/report-memory.csv --measure-memory
+python -m experiments.plots results/report.csv results/report-analysis --scaling-csv results/scaling.csv --memory-csv results/report-memory.csv
+```
+
+Use `python -m experiments.stats results/report.csv results/report-tables` for tables only. Use `--code-id` to select a revision if a CSV contains multiple code revisions. Use `experiments.stats.compare_mann_whitney()` for independent samples. The default benchmark analysis pairs observations by case. [SciPy Wilcoxon](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.wilcoxon.html) · [SciPy Mann–Whitney U](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.mannwhitneyu.html)
+
+| Artifact | Interpretation |
+| --- | --- |
+| `main_summary.csv` | By family and solver config. Includes all primary timing attempts in success rate, accepted paths in quality measures, and measured runtime for successful, failed, and timed-out calls. Counts accompany median, Q1, and Q3. Repetitions after repetition 0 contribute to runtime only. |
+| `case_metrics.csv`, `paired_wilcoxon.csv` | One median valid path length per case and solver config. Test rows show valid pairs, nonzero differences, and two-sided p-values with Holm adjustment within each family. |
+| `path_length_boxplot.png`, `gap_by_map.png`, `success_rate.png` | Case-level path length distributions, median and IQR of gaps by nominal Random wall density or Room side length, and valid successes over attempted runs. Gap uses the verified 8-connected A* length. Theta* can have a negative gap. Missing baselines and same-cell cases leave the gap blank. |
+| `cost_time.png`, `cost_time.csv` | Conditional median and IQR of best cost as a percentage of the matched A* length. Runs without an incumbent are counted in coverage and excluded from the cost statistic. |
+| `scaling.png`, `scaling_points.csv`, `scaling_fit.csv` | Berlin runtime by map side length in cells, with counts at each size and a fitted log–log slope. Runtime first takes the median successful time per case, then the median across cases of that size. |
+| `solver.prof`, `hotspots.csv`, `profile.json` | Separate cProfile pass around one complete solver call, including hybrid setup. Use self time to find expensive functions and cumulative time to inspect call paths. [Python cProfile](https://docs.python.org/3.12/library/profile.html) |
+
+Keep the CSVs with their `.environment.json`, `.configs`, and `.history` artifacts. Environment records include CPU, RAM, OS, Python and package versions, Git revision, and the measurement method. Memory is the peak of Python allocations tracked by `tracemalloc`, measured separately and joined by `trial_id`.
+
+---
+
+## 6. Git Workflow
 
 1. **Never push directly to `main`.** Always work on a feature branch.
 2. Sync `main` before branching:

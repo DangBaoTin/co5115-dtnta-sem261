@@ -21,6 +21,7 @@ class Scenario:
     start: Cell
     goal: Cell
     optimal_length: float
+    case_id: int = -1
 
 
 def load_map(path: str | Path) -> Grid:
@@ -57,11 +58,11 @@ def load_map(path: str | Path) -> Grid:
 
 
 def load_scen(path: str | Path) -> list[Scenario]:
-    """Read version 1 scenarios in file order, using (x, y) coordinates."""
+    """Read version 1 scenarios with zero-based IDs in data-row order."""
     path = Path(path)
     scenarios = []
     with path.open(encoding="utf-8-sig") as stream:
-        if stream.readline().split() != ["version", "1"]:
+        if stream.readline().split() not in (["version", "1"], ["version", "1.0"]):
             raise ValueError(f"{path}:1: expected 'version 1'")
         for line_no, line in enumerate(stream, start=2):
             fields = line.split()
@@ -83,5 +84,19 @@ def load_scen(path: str | Path) -> list[Scenario]:
                 raise ValueError(f"{where}: start or goal outside {width} x {height} map")
             if not math.isfinite(length) or length < 0:
                 raise ValueError(f"{where}: optimal length must be finite and nonnegative")
-            scenarios.append(Scenario(bucket, fields[1], width, height, (sx, sy), (gx, gy), length))
+            scenarios.append(Scenario(
+                bucket, fields[1], width, height, (sx, sy), (gx, gy), length,
+                case_id=len(scenarios),
+            ))
     return scenarios
+
+
+def validate_scenario(map_path: Path, grid: Grid, case: Scenario) -> None:
+    """Check the map identity, dimensions, and endpoints for a scenario."""
+    name = case.map_name.replace("\\", "/").rsplit("/", 1)[-1]
+    if (name, case.map_width, case.map_height) != (map_path.name, grid.width, grid.height):
+        raise ValueError(f"Scenario {case.case_id} does not match {map_path.name}")
+    if not (grid.in_bounds(case.start) and grid.in_bounds(case.goal)):
+        raise ValueError(f"Endpoint outside map in scenario {case.case_id}")
+    if not (grid.is_free(case.start) and grid.is_free(case.goal)):
+        raise ValueError(f"Blocked endpoint in scenario {case.case_id}")
