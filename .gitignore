@@ -19,6 +19,7 @@ env/
 
 # Local agent instructions
 CLAUDE.local.md
+local-documents/
 
 # MovingAI maps & experiment outputs (keep scripts and README tracked)
 data/maps/*.map
