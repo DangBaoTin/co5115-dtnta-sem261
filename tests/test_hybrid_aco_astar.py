@@ -1,11 +1,13 @@
 """Unit tests for src/algorithms/hybrid_aco_astar.py."""
 
 import inspect
+import itertools
 import math
 import random
 import unittest
 from pathlib import Path
 from time import perf_counter
+from unittest import mock
 
 import numpy as np
 
@@ -25,7 +27,7 @@ from src.algorithms.hybrid_aco_astar import (
 from src.algorithms.hybrid_aco_astar import solve as hybrid_solve
 from src.core import Grid, octile
 from src.core.movingai import load_map, load_scen
-from src.core.result import Budget, Cell
+from src.core.result import Budget, Cell, Result, get_algorithm
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -495,3 +497,360 @@ class TestSolveDispatch(unittest.TestCase):
         for weight in (0.5, 0.0, -1.0, math.inf, math.nan):
             with self.subTest(seed_weight=weight), self.assertRaises(ValueError):
                 hybrid_solve(grid, (0, 0), (4, 0), seed_weight=weight)
+
+
+class TestSolveWallAwareHint(unittest.TestCase):
+    """Only the wall-aware hint is switched on."""
+
+    ONLY_HINT = {"use_wall_aware_hint": True, "use_pheromone_seeding": False, "use_astar_repair": False}
+
+    # A long wall splits the grid into two halves joined only by a gap in the top row.
+    # From (0, 23) to (20, 23), straight-line distance points into the wall.
+    WALL_TRAP = ["." * 21] + ["." * 10 + "#" + "." * 10] * 23
+    TRAP_START, TRAP_GOAL = (0, 23), (20, 23)
+
+    def test_ants_receive_the_exact_distance_map(self) -> None:
+        grid = Grid.from_strings(["..#.", "..#.", "...."])
+        with mock.patch("src.algorithms.hybrid_aco_astar.aco_solve", wraps=aco.solve) as spy:
+            hybrid_solve(grid, (0, 0), (3, 0), 0, Budget(max_evals=20, max_time=None), **self.ONLY_HINT)
+        hint = spy.call_args.kwargs["hint_fn"]
+        np.testing.assert_array_equal(hint, distance_map(grid, (3, 0)))
+
+    def test_nodes_expanded_counts_every_cell_that_reaches_the_goal(self) -> None:
+        # The wall cuts off the left column (3 cells), so 8 of the 11 free cells can reach the goal.
+        grid = Grid.from_strings([".#...", ".#...", ".#.#."])
+        reachable = int(np.isfinite(distance_map(grid, (4, 0))).sum())
+        result = hybrid_solve(grid, (2, 2), (4, 0), 0, Budget(max_evals=20, max_time=None), **self.ONLY_HINT)
+        self.assertEqual(reachable, 8)
+        self.assertEqual(result.nodes_expanded, reachable)
+
+    def test_result_is_a_valid_path_and_the_budget_is_shared(self) -> None:
+        grid = Grid.from_strings(self.WALL_TRAP)
+        budget = Budget(max_evals=1000, max_time=None)
+        result = hybrid_solve(grid, self.TRAP_START, self.TRAP_GOAL, 0, budget, **self.ONLY_HINT)
+        self.assertTrue(result.success)
+        self.assertEqual((result.path[0], result.path[-1]), (self.TRAP_START, self.TRAP_GOAL))
+        assert_valid_grid_path(self, grid, result.path)
+        self.assertEqual(result.evaluations, 1000)
+        self.assertGreater(result.history[0][0], 0.0)  # includes the time spent on the distance map
+
+    def test_hint_helps_where_straight_line_distance_misleads(self) -> None:
+        grid = Grid.from_strings(self.WALL_TRAP)
+        budget = Budget(max_evals=100, max_time=None)
+        plain = hinted = 0
+        for seed in range(10):
+            plain += aco.solve(grid, self.TRAP_START, self.TRAP_GOAL, seed, budget).success
+            hinted += hybrid_solve(grid, self.TRAP_START, self.TRAP_GOAL, seed, budget, **self.ONLY_HINT).success
+        self.assertGreater(hinted, plain)
+
+    def test_a_hint_given_by_the_caller_is_rejected(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        with self.assertRaises(ValueError):
+            hybrid_solve(grid, (0, 0), (4, 0), **self.ONLY_HINT, hint_fn=lambda cell, goal: 0.0)
+
+    def test_a_hint_given_by_the_caller_is_kept_when_the_component_is_off(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        flat = np.zeros((grid.height, grid.width))
+        result = hybrid_solve(grid, (0, 0), (4, 0), 0, Budget(max_evals=30, max_time=None), **ALL_OFF, hint_fn=flat)
+        self.assertEqual(result.evaluations, 30)
+
+    def test_unreachable_goal_fails_cleanly(self) -> None:
+        grid = Grid.from_strings([".#.", ".#.", ".#."])
+        result = hybrid_solve(grid, (0, 0), (2, 2), 0, Budget(max_evals=30, max_time=None), **self.ONLY_HINT)
+        self.assertFalse(result.success)
+        self.assertEqual(result.path, [])
+        self.assertEqual(result.nodes_expanded, 3)  # only the goal's own column is reachable from the goal
+
+
+class TestSeedFallback(unittest.TestCase):
+    """_run_aco_after_prep returns the shorter of the seed path and ACO's best. ACO is replaced by a canned result."""
+
+    SEED_LENGTH = _grid_path_length(DETOUR_PATH)  # 2 + 3 * sqrt(2)
+
+    def run_with_canned_aco(self, canned: Result, seed_path: list[Cell], prep_seconds: float = 0.0) -> Result:
+        grid = Grid.from_strings(OPEN_GRID)
+        t0 = perf_counter() - prep_seconds
+        with mock.patch("src.algorithms.hybrid_aco_astar.aco_solve", return_value=canned):
+            return _run_aco_after_prep(grid, (0, 0), (4, 0), 0, Budget(max_time=30.0), t0, 0, None, False, {}, seed_path)
+
+    def test_seed_wins_when_aco_found_a_longer_path(self) -> None:
+        canned = Result(path=[(0, 0), (4, 0)], success=True, length=9.0, history=[(0.1, 9.0)])
+        result = self.run_with_canned_aco(canned, STRAIGHT_PATH)
+        self.assertEqual((result.path, result.length, result.success), (STRAIGHT_PATH, 4.0, True))
+        self.assertEqual([length for _, length in result.history], [4.0])
+
+    def test_aco_wins_when_it_found_a_shorter_path(self) -> None:
+        better = [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0)]
+        canned = Result(path=better, success=True, length=4.0, history=[(0.1, 7.0), (0.2, 4.0)])
+        result = self.run_with_canned_aco(canned, DETOUR_PATH, prep_seconds=0.5)
+        self.assertEqual((result.path, result.length), (better, 4.0))
+        # The seed comes first, ACO's 7.0 does not beat it, and ACO's 4.0 does.
+        self.assertEqual([length for _, length in result.history], [self.SEED_LENGTH, 4.0])
+        times = [time for time, _ in result.history]
+        self.assertEqual(times, sorted(times))
+        self.assertGreaterEqual(times[0], 0.5)
+
+    def test_aco_path_is_kept_on_a_tie(self) -> None:
+        from_aco = [(0, 0), (0, 1), (1, 1), (2, 1), (3, 1), (4, 0)]
+        seed_path = [(0, 0), (1, 1), (2, 1), (3, 1), (4, 1), (4, 0)]  # a different path of the same length
+        self.assertAlmostEqual(_grid_path_length(from_aco), _grid_path_length(seed_path))
+        canned = Result(path=from_aco, success=True, length=_grid_path_length(from_aco), history=[(0.1, _grid_path_length(from_aco))])
+        result = self.run_with_canned_aco(canned, seed_path)
+        self.assertEqual(result.path, from_aco)
+
+    def test_seed_is_returned_when_aco_fails(self) -> None:
+        canned = Result(path=[], success=False, length=math.inf, evaluations=5, stop_reason="max_evals")
+        result = self.run_with_canned_aco(canned, STRAIGHT_PATH)
+        self.assertTrue(result.success)
+        self.assertEqual((result.path, result.length), (STRAIGHT_PATH, 4.0))
+        self.assertEqual(result.evaluations, 5)  # ACO's own accounting is untouched
+
+    def test_seed_is_returned_when_the_time_is_already_used_up(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        t0 = perf_counter() - 10.0
+        result = _run_aco_after_prep(grid, (0, 0), (4, 0), 0, Budget(max_time=1.0), t0, 7, None, False, {}, STRAIGHT_PATH)
+        self.assertTrue(result.success)
+        self.assertEqual((result.path, result.length, result.nodes_expanded, result.evaluations), (STRAIGHT_PATH, 4.0, 7, 0))
+        self.assertEqual(result.stop_reason, "max_time")
+        self.assertEqual(len(result.history), 1)
+
+    def test_the_seed_path_object_is_copied(self) -> None:
+        canned = Result(path=[], success=False, length=math.inf)
+        seed_path = list(STRAIGHT_PATH)
+        result = self.run_with_canned_aco(canned, seed_path)
+        seed_path.append((9, 9))
+        self.assertEqual(result.path, STRAIGHT_PATH)
+
+
+class TestSolvePheromoneSeeding(unittest.TestCase):
+    """Only pheromone seeding is switched on."""
+
+    ONLY_SEEDING = {"use_wall_aware_hint": False, "use_pheromone_seeding": True, "use_astar_repair": False}
+
+    def test_aco_starts_from_the_weighted_astar_path(self) -> None:
+        grid = Grid.from_strings(["." * 8, ".####...", "....#...", "..#.....", "........"])
+        start, goal = (0, 0), (7, 4)
+        seed_path = astar.solve(grid, start, goal, w=2.0).path
+        with mock.patch("src.algorithms.hybrid_aco_astar.aco_solve", wraps=aco.solve) as spy:
+            hybrid_solve(grid, start, goal, 0, Budget(max_evals=20, max_time=None), **self.ONLY_SEEDING)
+        np.testing.assert_array_equal(spy.call_args.kwargs["initial_pheromone"], seed_pheromone(grid, seed_path))
+        self.assertNotIn("hint_fn", spy.call_args.kwargs)
+
+    def test_custom_pheromone_bounds_are_used_for_the_seed(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        with mock.patch("src.algorithms.hybrid_aco_astar.aco_solve", wraps=aco.solve) as spy:
+            hybrid_solve(grid, (0, 0), (4, 0), 0, Budget(max_evals=10, max_time=None), **self.ONLY_SEEDING, tau_min=0.05, tau_max=2.0)
+        tau = spy.call_args.kwargs["initial_pheromone"]
+        self.assertEqual((float(tau.min()), float(tau.max())), (0.05, 2.0))
+
+    def test_result_is_between_optimal_and_seed_weight_times_optimal(self) -> None:
+        rng = random.Random(5)
+        grid = random_grid(rng, 16, 12, 0.25)
+        free = free_cells(grid)
+        weight = 1.5
+        checked = 0
+        for _ in range(25):
+            start, goal = rng.sample(free, 2)
+            optimal = astar.solve(grid, start, goal)
+            if not optimal.success:
+                continue
+            result = hybrid_solve(grid, start, goal, 0, Budget(max_evals=30, max_time=None), **self.ONLY_SEEDING, seed_weight=weight)
+            with self.subTest(start=start, goal=goal):
+                self.assertTrue(result.success)
+                assert_valid_grid_path(self, grid, result.path)
+                self.assertGreaterEqual(result.length, optimal.length - 1e-9)
+                self.assertLessEqual(result.length, weight * optimal.length + 1e-9)
+            checked += 1
+        self.assertGreater(checked, 5)  # guard against a vacuous test
+
+    def test_result_is_never_worse_than_the_seed(self) -> None:
+        grid = Grid.from_strings(["." * 12] * 8)
+        start, goal = (0, 0), (11, 7)
+        seed_length = astar.solve(grid, start, goal, w=3.0).length
+        # A single ant walk gives ACO almost no chance to improve, yet the seed is still returned.
+        result = hybrid_solve(grid, start, goal, 0, Budget(max_evals=1, max_time=None), **self.ONLY_SEEDING, seed_weight=3.0)
+        self.assertTrue(result.success)
+        self.assertLessEqual(result.length, seed_length + 1e-9)
+
+    def test_seed_weight_one_returns_an_optimal_path(self) -> None:
+        grid = Grid.from_strings(["........", ".#####..", "......#.", ".####.#.", "........"])
+        start, goal = (0, 0), (7, 4)
+        optimal = astar.solve(grid, start, goal)
+        result = hybrid_solve(grid, start, goal, 0, Budget(max_evals=10, max_time=None), **self.ONLY_SEEDING, seed_weight=1.0)
+        self.assertAlmostEqual(result.length, optimal.length, places=9)
+
+    def test_nodes_expanded_includes_the_seed_search(self) -> None:
+        grid = Grid.from_strings(["." * 10] * 6)
+        start, goal = (0, 0), (9, 5)
+        seed_search = astar.solve(grid, start, goal, w=2.0)
+        result = hybrid_solve(grid, start, goal, 0, Budget(max_evals=10, max_time=None), **self.ONLY_SEEDING)
+        self.assertGreater(seed_search.nodes_expanded, 0)
+        self.assertEqual(result.nodes_expanded, seed_search.nodes_expanded)
+
+    def test_history_starts_with_the_seed_and_only_improves(self) -> None:
+        grid = Grid.from_strings(["." * 12] * 8)
+        start, goal = (0, 0), (11, 7)
+        seed_length = astar.solve(grid, start, goal, w=2.0).length
+        result = hybrid_solve(grid, start, goal, 0, Budget(max_evals=100, max_time=None), **self.ONLY_SEEDING)
+        lengths = [length for _, length in result.history]
+        self.assertAlmostEqual(lengths[0], seed_length)
+        self.assertEqual(lengths, sorted(lengths, reverse=True))
+        self.assertEqual(len(set(lengths)), len(lengths))
+        self.assertAlmostEqual(lengths[-1], result.length)
+
+    def test_unreachable_goal_has_no_seed_and_fails(self) -> None:
+        grid = Grid.from_strings([".#.", ".#.", ".#."])
+        result = hybrid_solve(grid, (0, 0), (2, 2), 0, Budget(max_evals=20, max_time=None), **self.ONLY_SEEDING)
+        self.assertFalse(result.success)
+        self.assertEqual(result.path, [])
+        self.assertGreater(result.nodes_expanded, 0)  # the failed seed search is still counted
+
+    def test_a_pheromone_given_by_the_caller_is_rejected(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        tau = np.ones((grid.height, grid.width, 8))
+        with self.assertRaises(ValueError):
+            hybrid_solve(grid, (0, 0), (4, 0), **self.ONLY_SEEDING, initial_pheromone=tau)
+
+
+class TestSolveAStarRepair(unittest.TestCase):
+    """Only A* repair is switched on."""
+
+    ONLY_REPAIR = {"use_wall_aware_hint": False, "use_pheromone_seeding": False, "use_astar_repair": True}
+
+    def test_aco_receives_a_repair_built_from_the_given_settings(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        with mock.patch("src.algorithms.hybrid_aco_astar.aco_solve", wraps=aco.solve) as spy:
+            hybrid_solve(grid, (0, 0), (4, 0), 0, Budget(max_evals=10, max_time=None), **self.ONLY_REPAIR, repair_attempts=5, repair_max_span=12)
+        repair = spy.call_args.kwargs["local_search_fn"]
+        self.assertIsInstance(repair, AStarRepair)
+        self.assertIs(repair.grid, grid)
+        self.assertEqual((repair.attempts, repair.max_span), (5, 12))
+        self.assertNotIn("hint_fn", spy.call_args.kwargs)
+        self.assertNotIn("initial_pheromone", spy.call_args.kwargs)
+
+    def test_nodes_expanded_is_the_repair_work(self) -> None:
+        grid = Grid.from_strings(["." * 10] * 6)
+        with mock.patch("src.algorithms.hybrid_aco_astar.aco_solve", wraps=aco.solve) as spy:
+            result = hybrid_solve(grid, (0, 0), (9, 5), 0, Budget(max_evals=40, max_time=None), **self.ONLY_REPAIR)
+        repair = spy.call_args.kwargs["local_search_fn"]
+        self.assertGreater(repair.nodes_expanded, 0)
+        self.assertEqual(result.nodes_expanded, repair.nodes_expanded)
+
+    def test_result_is_valid_and_the_budget_is_respected(self) -> None:
+        grid = Grid.from_strings(["........", "..####..", "..#.....", "..#.###.", "........", "........"])
+        result = hybrid_solve(grid, (0, 0), (7, 5), 0, Budget(max_evals=60, max_time=None), **self.ONLY_REPAIR)
+        self.assertTrue(result.success)
+        self.assertEqual((result.path[0], result.path[-1]), ((0, 0), (7, 5)))
+        assert_valid_grid_path(self, grid, result.path)
+        self.assertEqual(result.evaluations, 60)
+
+    def test_same_seed_gives_the_same_result(self) -> None:
+        grid = Grid.from_strings(["." * 10] * 8)
+        budget = Budget(max_evals=40, max_time=None)
+        first = hybrid_solve(grid, (0, 0), (9, 7), 3, budget, **self.ONLY_REPAIR)
+        second = hybrid_solve(grid, (0, 0), (9, 7), 3, budget, **self.ONLY_REPAIR)
+        self.assertEqual((first.path, first.nodes_expanded), (second.path, second.nodes_expanded))
+
+    def test_repair_shortens_the_paths_ants_find(self) -> None:
+        grid = Grid.from_strings(["." * 16] * 16)
+        budget = Budget(max_evals=40, max_time=None)
+        plain, repaired = [], []
+        for seed in range(8):
+            plain.append(hybrid_solve(grid, (0, 0), (15, 15), seed, budget, **{**self.ONLY_REPAIR, "use_astar_repair": False}).length)
+            repaired.append(hybrid_solve(grid, (0, 0), (15, 15), seed, budget, **self.ONLY_REPAIR).length)
+        self.assertLess(sum(repaired), sum(plain))
+
+    def test_a_local_search_given_by_the_caller_is_rejected(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        with self.assertRaises(ValueError):
+            hybrid_solve(grid, (0, 0), (4, 0), **self.ONLY_REPAIR, local_search_fn=lambda path: path)
+
+    def test_invalid_repair_settings_raise(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        for kwargs in ({"repair_attempts": 0}, {"repair_max_span": 1}):
+            with self.subTest(**kwargs), self.assertRaises(ValueError):
+                hybrid_solve(grid, (0, 0), (4, 0), **self.ONLY_REPAIR, **kwargs)
+
+
+class TestSolveAllCombinations(unittest.TestCase):
+    """All eight on/off settings of the three components, run on the same walled grids."""
+
+    COMBINATIONS = [
+        {"use_wall_aware_hint": hint, "use_pheromone_seeding": seeding, "use_astar_repair": repair}
+        for hint, seeding, repair in itertools.product((False, True), repeat=3)
+    ]
+    SEED_WEIGHT = 2.0
+    BUDGET = Budget(max_evals=40, max_time=None)
+
+    def setUp(self) -> None:
+        rng = random.Random(11)
+        self.grid = random_grid(rng, 16, 12, 0.22)
+        free = free_cells(self.grid)
+        self.cases = []
+        while len(self.cases) < 4:
+            start, goal = rng.sample(free, 2)
+            optimal = astar.solve(self.grid, start, goal)
+            if optimal.success and optimal.length > 5:
+                self.cases.append((start, goal, optimal.length))
+
+    def test_every_combination_returns_a_valid_path_within_the_bounds(self) -> None:
+        for flags in self.COMBINATIONS:
+            for start, goal, optimal in self.cases:
+                with self.subTest(**flags, start=start, goal=goal):
+                    result = hybrid_solve(self.grid, start, goal, 0, self.BUDGET, **flags)
+                    self.assertTrue(result.success)
+                    self.assertEqual((result.path[0], result.path[-1]), (start, goal))
+                    assert_valid_grid_path(self, self.grid, result.path)
+                    self.assertAlmostEqual(result.length, _grid_path_length(result.path), places=9)
+                    self.assertGreaterEqual(result.length, optimal - 1e-9)
+                    if flags["use_pheromone_seeding"]:
+                        self.assertLessEqual(result.length, self.SEED_WEIGHT * optimal + 1e-9)
+
+    def test_the_budget_and_the_work_are_reported_consistently(self) -> None:
+        start, goal, _ = self.cases[0]
+        for flags in self.COMBINATIONS:
+            with self.subTest(**flags):
+                result = hybrid_solve(self.grid, start, goal, 0, self.BUDGET, **flags)
+                self.assertEqual(result.evaluations, 40)
+                if any(flags.values()):
+                    self.assertGreater(result.nodes_expanded, 0)
+                else:
+                    self.assertEqual(result.nodes_expanded, 0)  # plain ACO expands no A* nodes
+
+    def test_history_is_a_valid_anytime_curve(self) -> None:
+        start, goal, _ = self.cases[0]
+        for flags in self.COMBINATIONS:
+            with self.subTest(**flags):
+                result = hybrid_solve(self.grid, start, goal, 0, self.BUDGET, **flags)
+                times = [time for time, _ in result.history]
+                lengths = [length for _, length in result.history]
+                self.assertTrue(lengths)
+                self.assertEqual(times, sorted(times))
+                self.assertEqual(lengths, sorted(set(lengths), reverse=True))
+                self.assertAlmostEqual(lengths[-1], result.length, places=9)
+                self.assertLessEqual(times[-1], result.runtime)
+
+    def test_same_seed_gives_the_same_result_for_every_combination(self) -> None:
+        start, goal, _ = self.cases[1]
+        for flags in self.COMBINATIONS:
+            with self.subTest(**flags):
+                first = hybrid_solve(self.grid, start, goal, 5, self.BUDGET, **flags)
+                second = hybrid_solve(self.grid, start, goal, 5, self.BUDGET, **flags)
+                self.assertEqual((first.path, first.nodes_expanded), (second.path, second.nodes_expanded))
+
+    def test_the_default_call_has_every_component_on(self) -> None:
+        start, goal, _ = self.cases[2]
+        everything = {"use_wall_aware_hint": True, "use_pheromone_seeding": True, "use_astar_repair": True}
+        default = hybrid_solve(self.grid, start, goal, 2, self.BUDGET)
+        explicit = hybrid_solve(self.grid, start, goal, 2, self.BUDGET, **everything)
+        self.assertEqual((default.path, default.nodes_expanded), (explicit.path, explicit.nodes_expanded))
+
+    def test_it_is_registered_for_the_experiment_runner(self) -> None:
+        self.assertIs(get_algorithm("hybrid_aco_astar"), hybrid_solve)
+
+    def test_time_budget_is_respected_with_everything_on(self) -> None:
+        start, goal, _ = self.cases[0]
+        began = perf_counter()
+        result = hybrid_solve(self.grid, start, goal, 0, Budget(max_evals=None, max_time=0.3))
+        self.assertLess(perf_counter() - began, 0.3 + 0.2)
+        self.assertTrue(result.success)

@@ -185,17 +185,20 @@ def _run_aco_after_prep(
     repair: AStarRepair | None,
     record_trace: bool,
     aco_kwargs: dict[str, Any],
+    seed_path: list[Cell] | None = None,
 ) -> Result:
     """Run ACO on the budget left after preparation and report the whole run as one result.
 
     Preparation (the distance map, the seed path) started at t0 and expanded prep_nodes A* nodes. ACO gets only the time that is left, so the total stays within the caller's time limit. In the result, the history times are shifted by the preparation time, the runtime covers everything since t0, and nodes_expanded adds the preparation and the repair's A* work. The evaluations are ACO's ant walks. If the time is already gone before ACO can start, a failed result with stop_reason max_time is returned.
 
     Any hint_fn or initial_pheromone the caller wants ACO to use goes in aco_kwargs. The repair, if given, is installed as ACO's local search, and its A* time counts against ACO's share of the budget.
+
+    If seed_path (a valid path found during preparation) is given, it is a fallback: the returned path is the shorter of the seed path and ACO's best, so the result is never worse than the seed even if ACO fails or time runs out. The history then starts with the seed path, available when preparation ended, followed by only those ACO improvements that beat it.
     """
     prep_time = perf_counter() - t0
     remaining = _remaining_budget(budget, prep_time)
     if remaining is None:
-        return Result(
+        result = Result(
             path=[],
             success=False,
             length=math.inf,
@@ -206,12 +209,19 @@ def _run_aco_after_prep(
             trace=[] if record_trace else None,
             stop_reason="max_time",
         )
-    if repair is not None:
-        aco_kwargs = {**aco_kwargs, "local_search_fn": repair}
-    result = aco_solve(grid, start, goal, seed, remaining, record_trace=record_trace, **aco_kwargs)
-    result.history = [(time + prep_time, length) for time, length in result.history]
-    result.runtime = perf_counter() - t0
-    result.nodes_expanded += prep_nodes + (repair.nodes_expanded if repair is not None else 0)
+    else:
+        if repair is not None:
+            aco_kwargs = {**aco_kwargs, "local_search_fn": repair}
+        result = aco_solve(grid, start, goal, seed, remaining, record_trace=record_trace, **aco_kwargs)
+        result.history = [(time + prep_time, length) for time, length in result.history]
+        result.runtime = perf_counter() - t0
+        result.nodes_expanded += prep_nodes + (repair.nodes_expanded if repair is not None else 0)
+
+    if seed_path is not None:
+        seed_length = _grid_path_length(seed_path)
+        result.history = [(prep_time, seed_length)] + [(time, length) for time, length in result.history if length < seed_length]
+        if not result.success or seed_length < result.length:
+            result.path, result.length, result.success = list(seed_path), seed_length, True
     return result
 
 
@@ -231,6 +241,8 @@ def solve(
     use_pheromone_seeding: bool = True,
     use_astar_repair: bool = True,
     seed_weight: float = 2.0,
+    repair_attempts: int = 3,
+    repair_max_span: int = 30,
     record_trace: bool = False,
     **aco_kwargs: Any,
 ) -> Result:
@@ -243,18 +255,46 @@ def solve(
         use_pheromone_seeding: Start ACO from the pheromone of a weighted A* path found first.
         use_astar_repair: Re-route random stretches of each iteration's best path with A*.
         seed_weight: Weight w >= 1 of the weighted A* used for seeding. The seed path is at most w times the optimal length.
+        repair_attempts: How many stretches of the path A* repair tries to shorten per call (see AStarRepair).
+        repair_max_span: The longest stretch, in steps, that A* repair tries to shorten (see AStarRepair).
         record_trace: Forwarded to ACO.
         aco_kwargs: Any other aco.solve parameter (alpha, beta, rho, num_ants, tau_min, tau_max, ...).
 
     Raises:
-        ValueError: If seed_weight is not a finite number >= 1, or if ACO rejects a parameter.
+        ValueError: If seed_weight is not a finite number >= 1, if ACO rejects a parameter, or if a component is switched on while the same ACO slot is also given in aco_kwargs.
     """
+    t0 = perf_counter()
     if not math.isfinite(seed_weight) or seed_weight < 1.0:
         raise ValueError(f"seed_weight must be a finite number >= 1, got {seed_weight}")
+    if use_wall_aware_hint and "hint_fn" in aco_kwargs:
+        raise ValueError("hint_fn conflicts with use_wall_aware_hint=True; pass one or the other")
+    if use_pheromone_seeding and "initial_pheromone" in aco_kwargs:
+        raise ValueError("initial_pheromone conflicts with use_pheromone_seeding=True; pass one or the other")
+    if use_astar_repair and "local_search_fn" in aco_kwargs:
+        raise ValueError("local_search_fn conflicts with use_astar_repair=True; pass one or the other")
 
     # Nothing to prepare (trivial endpoints) or nothing to add (all components off): plain ACO gives the standard result.
     any_component = use_wall_aware_hint or use_pheromone_seeding or use_astar_repair
     if _is_trivial(grid, start, goal) or not any_component:
         return aco_solve(grid, start, goal, seed, budget, record_trace=record_trace, **aco_kwargs)
 
-    raise NotImplementedError("The enabled hybrid components are not wired into solve yet.")
+    prep_nodes = 0
+    seed_path = None
+    repair = AStarRepair(grid, seed, repair_attempts, repair_max_span) if use_astar_repair else None
+    aco_kwargs = dict(aco_kwargs)
+    if use_wall_aware_hint:
+        hint = distance_map(grid, goal)
+        aco_kwargs["hint_fn"] = hint
+        # The backward Dijkstra settles every cell that can reach the goal exactly once, so the finite entries are its expansions.
+        prep_nodes += int(np.isfinite(hint).sum())
+    if use_pheromone_seeding:
+        # With an octile heuristic, weighted A* returns a path at most seed_weight times the optimal length.
+        found = astar_solve(grid, start, goal, seed, budget, w=seed_weight)
+        prep_nodes += found.nodes_expanded
+        if found.success:
+            seed_path = found.path
+            tau_min = aco_kwargs.get("tau_min", DEFAULT_TAU_MIN)
+            tau_max = aco_kwargs.get("tau_max", DEFAULT_TAU_MAX)
+            aco_kwargs["initial_pheromone"] = seed_pheromone(grid, seed_path, tau_min, tau_max)
+
+    return _run_aco_after_prep(grid, start, goal, seed, budget, t0, prep_nodes, repair, record_trace, aco_kwargs, seed_path)
