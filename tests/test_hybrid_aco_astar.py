@@ -5,6 +5,7 @@ import math
 import random
 import unittest
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 
@@ -14,11 +15,14 @@ from src.algorithms.hybrid_aco_astar import (
     DEFAULT_TAU_MIN,
     AStarRepair,
     _grid_path_length,
+    _remaining_budget,
     _remove_cycles,
+    _run_aco_after_prep,
     distance_map,
     seed_pheromone,
     shortcut_segment,
 )
+from src.algorithms.hybrid_aco_astar import solve as hybrid_solve
 from src.core import Grid, octile
 from src.core.movingai import load_map, load_scen
 from src.core.result import Budget, Cell
@@ -357,7 +361,137 @@ class TestSeedPheromone(unittest.TestCase):
 # --------------------------------------------------------------------------------------------------
 
 
-@unittest.skip("Pending implementation of hybrid_aco_astar.solve")
-class TestHybridACOAStar(unittest.TestCase):
-    def test_placeholder(self) -> None:
-        pass
+class TestRemainingBudget(unittest.TestCase):
+    def test_time_limit_is_reduced_and_evaluations_are_kept(self) -> None:
+        left = _remaining_budget(Budget(max_evals=100, max_time=2.0), 0.5)
+        self.assertEqual(left, Budget(max_evals=100, max_time=1.5))
+
+    def test_no_time_limit_is_left_unchanged(self) -> None:
+        budget = Budget(max_evals=100, max_time=None)
+        self.assertIs(_remaining_budget(budget, 99.0), budget)
+
+    def test_used_up_time_gives_none(self) -> None:
+        self.assertIsNone(_remaining_budget(Budget(max_time=1.0), 1.0))
+        self.assertIsNone(_remaining_budget(Budget(max_time=1.0), 5.0))
+
+    def test_missing_budget_means_the_default_budget(self) -> None:
+        default = Budget()
+        self.assertEqual(_remaining_budget(None, 1.0), Budget(max_evals=default.max_evals, max_time=default.max_time - 1.0))
+
+
+class TestRunAcoAfterPrep(unittest.TestCase):
+    def setUp(self) -> None:
+        self.grid = Grid.from_strings(OPEN_GRID)
+        self.start, self.goal = (0, 0), (4, 0)
+
+    def run_after_prep(self, prep_seconds: float, budget: Budget, prep_nodes: int = 0, repair: AStarRepair | None = None, **aco_kwargs: object):
+        # Pretend the preparation began prep_seconds ago.
+        t0 = perf_counter() - prep_seconds
+        return _run_aco_after_prep(self.grid, self.start, self.goal, 0, budget, t0, prep_nodes, repair, False, aco_kwargs)
+
+    def test_history_and_runtime_include_the_preparation_time(self) -> None:
+        result = self.run_after_prep(0.5, Budget(max_evals=60, max_time=30.0))
+        self.assertTrue(result.success)
+        self.assertGreaterEqual(result.runtime, 0.5)
+        self.assertTrue(result.history)
+        for time, _ in result.history:
+            self.assertGreaterEqual(time, 0.5)
+        self.assertAlmostEqual(result.history[-1][1], result.length)
+
+    def test_evaluations_stay_those_of_the_ants(self) -> None:
+        result = self.run_after_prep(0.0, Budget(max_evals=37, max_time=30.0), prep_nodes=11)
+        self.assertEqual(result.evaluations, 37)
+
+    def test_nodes_expanded_adds_preparation_and_repair_work(self) -> None:
+        repair = AStarRepair(self.grid, seed=0)
+        result = self.run_after_prep(0.0, Budget(max_evals=40, max_time=30.0), prep_nodes=11, repair=repair)
+        self.assertGreater(repair.nodes_expanded, 0)  # ACO really called the repair
+        self.assertEqual(result.nodes_expanded, 11 + repair.nodes_expanded)
+
+    def test_without_repair_only_the_preparation_is_counted(self) -> None:
+        result = self.run_after_prep(0.0, Budget(max_evals=40, max_time=30.0), prep_nodes=11)
+        self.assertEqual(result.nodes_expanded, 11)
+
+    def test_time_already_used_up_gives_a_failed_result(self) -> None:
+        result = self.run_after_prep(10.0, Budget(max_evals=40, max_time=1.0), prep_nodes=11)
+        self.assertFalse(result.success)
+        self.assertEqual(result.path, [])
+        self.assertEqual(result.stop_reason, "max_time")
+        self.assertEqual((result.evaluations, result.nodes_expanded), (0, 11))
+        self.assertGreaterEqual(result.runtime, 10.0)
+
+    def test_total_time_stays_within_the_limit(self) -> None:
+        # ACO would run for the full 0.4 s; with 0.3 s already spent it may only use about 0.1 s.
+        start = perf_counter()
+        result = self.run_after_prep(0.3, Budget(max_evals=None, max_time=0.4))
+        self.assertLess(perf_counter() - start, 0.3)
+        self.assertEqual(result.stop_reason, "max_time")
+
+    def test_extra_aco_arguments_are_forwarded(self) -> None:
+        tau = seed_pheromone(self.grid, STRAIGHT_PATH)
+        result = self.run_after_prep(0.0, Budget(max_evals=9, max_time=30.0), num_ants=3, initial_pheromone=tau)
+        self.assertEqual(result.evaluations, 9)
+
+    def test_trace_is_returned_when_requested(self) -> None:
+        t0 = perf_counter() - 10.0
+        result = _run_aco_after_prep(self.grid, self.start, self.goal, 0, Budget(max_time=1.0), t0, 0, None, True, {})
+        self.assertEqual(result.trace, [])  # requested, but ACO never ran
+
+
+ALL_OFF = {"use_wall_aware_hint": False, "use_pheromone_seeding": False, "use_astar_repair": False}
+
+
+class TestSolveDispatch(unittest.TestCase):
+    """Cases that never involve the hybrid components: they must behave exactly like plain ACO."""
+
+    def assert_same_as_aco(self, grid: Grid, start: Cell, goal: Cell, seed: int, **aco_kwargs: object) -> None:
+        # An evaluation-only budget keeps both runs deterministic (no wall-clock cutoff).
+        budget = Budget(max_evals=150, max_time=None)
+        expected = aco.solve(grid, start, goal, seed, budget, **aco_kwargs)
+        actual = hybrid_solve(grid, start, goal, seed, budget, **ALL_OFF, **aco_kwargs)
+        self.assertEqual(actual.path, expected.path)
+        self.assertEqual(actual.length, expected.length)
+        self.assertEqual(actual.evaluations, expected.evaluations)
+        self.assertEqual(actual.stop_reason, expected.stop_reason)
+
+    def test_all_components_off_is_plain_aco(self) -> None:
+        open_grid = Grid.from_strings(["." * 8] * 6)
+        walled = Grid.from_strings(["........", "..####..", "..#.....", "..#.###.", "........", "........"])
+        for name, grid in (("open", open_grid), ("walled", walled)):
+            for seed in (0, 1):
+                with self.subTest(grid=name, seed=seed):
+                    self.assert_same_as_aco(grid, (0, 0), (7, 5), seed)
+
+    def test_aco_parameters_are_forwarded(self) -> None:
+        grid = Grid.from_strings(["." * 8] * 6)
+        self.assert_same_as_aco(grid, (0, 0), (7, 5), 3, num_ants=3, beta=1.0, rho=0.3, deposit_strategy="global_best")
+        result = hybrid_solve(grid, (0, 0), (7, 5), 0, Budget(max_evals=7, max_time=None), **ALL_OFF, num_ants=2)
+        self.assertEqual(result.evaluations, 7)
+
+    def test_invalid_aco_parameter_raises(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        with self.assertRaises(ValueError):
+            hybrid_solve(grid, (0, 0), (4, 0), **ALL_OFF, rho=2.0)
+
+    def test_trivial_endpoints_are_answered_by_aco_even_with_components_on(self) -> None:
+        grid = Grid.from_strings(["..#", "...", "..."])
+        same = hybrid_solve(grid, (1, 1), (1, 1))
+        self.assertTrue(same.success)
+        self.assertEqual((same.path, same.length), ([(1, 1)], 0.0))
+        for start, goal in (((2, 0), (0, 0)), ((0, 0), (2, 0)), ((5, 5), (0, 0))):  # wall, wall, out of bounds
+            with self.subTest(start=start, goal=goal):
+                result = hybrid_solve(grid, start, goal)
+                self.assertFalse(result.success)
+                self.assertEqual(result.path, [])
+                self.assertEqual(result.stop_reason, "no_solution")
+
+    def test_trace_flag_is_forwarded(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        result = hybrid_solve(grid, (0, 0), (4, 0), 0, Budget(max_evals=40, max_time=None), **ALL_OFF, record_trace=True)
+        self.assertTrue(result.trace)
+
+    def test_invalid_seed_weight_raises(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        for weight in (0.5, 0.0, -1.0, math.inf, math.nan):
+            with self.subTest(seed_weight=weight), self.assertRaises(ValueError):
+                hybrid_solve(grid, (0, 0), (4, 0), seed_weight=weight)

@@ -5,11 +5,13 @@ from __future__ import annotations
 import heapq
 import math
 import random
+from time import perf_counter
 from typing import Any
 
 import numpy as np
 
 from src.algorithms.aco import DELTA_TO_DIR
+from src.algorithms.aco import solve as aco_solve
 from src.algorithms.astar import solve as astar_solve
 from src.core.grid import DIAGONAL_COST, STRAIGHT_COST, Grid
 from src.core.result import Budget, Cell, Result
@@ -158,6 +160,66 @@ def seed_pheromone(
     return tau
 
 
+def _remaining_budget(budget: Budget | None, elapsed: float) -> Budget | None:
+    """The budget left for ACO after 'elapsed' seconds of preparation, or None if the time limit is already used up.
+
+    The evaluation limit is unchanged because preparation does not run ant walks. A missing budget means the default Budget.
+    """
+    budget = budget if budget is not None else Budget()
+    if budget.max_time is None:
+        return budget
+    left = budget.max_time - elapsed
+    if left <= 0.0:
+        return None
+    return Budget(max_evals=budget.max_evals, max_time=left)
+
+
+def _run_aco_after_prep(
+    grid: Grid,
+    start: Cell,
+    goal: Cell,
+    seed: int,
+    budget: Budget | None,
+    t0: float,
+    prep_nodes: int,
+    repair: AStarRepair | None,
+    record_trace: bool,
+    aco_kwargs: dict[str, Any],
+) -> Result:
+    """Run ACO on the budget left after preparation and report the whole run as one result.
+
+    Preparation (the distance map, the seed path) started at t0 and expanded prep_nodes A* nodes. ACO gets only the time that is left, so the total stays within the caller's time limit. In the result, the history times are shifted by the preparation time, the runtime covers everything since t0, and nodes_expanded adds the preparation and the repair's A* work. The evaluations are ACO's ant walks. If the time is already gone before ACO can start, a failed result with stop_reason max_time is returned.
+
+    Any hint_fn or initial_pheromone the caller wants ACO to use goes in aco_kwargs. The repair, if given, is installed as ACO's local search, and its A* time counts against ACO's share of the budget.
+    """
+    prep_time = perf_counter() - t0
+    remaining = _remaining_budget(budget, prep_time)
+    if remaining is None:
+        return Result(
+            path=[],
+            success=False,
+            length=math.inf,
+            runtime=prep_time,
+            nodes_expanded=prep_nodes,
+            evaluations=0,
+            history=[],
+            trace=[] if record_trace else None,
+            stop_reason="max_time",
+        )
+    if repair is not None:
+        aco_kwargs = {**aco_kwargs, "local_search_fn": repair}
+    result = aco_solve(grid, start, goal, seed, remaining, record_trace=record_trace, **aco_kwargs)
+    result.history = [(time + prep_time, length) for time, length in result.history]
+    result.runtime = perf_counter() - t0
+    result.nodes_expanded += prep_nodes + (repair.nodes_expanded if repair is not None else 0)
+    return result
+
+
+def _is_trivial(grid: Grid, start: Cell, goal: Cell) -> bool:
+    """True if there is no search to do: a blocked start or goal, or start equal to goal."""
+    return not grid.is_free(start) or not grid.is_free(goal) or start == goal
+
+
 def solve(
     grid: Grid,
     start: Cell,
@@ -172,5 +234,27 @@ def solve(
     record_trace: bool = False,
     **aco_kwargs: Any,
 ) -> Result:
-    """Solve pathfinding from ``start`` to ``goal`` using Hybrid ACO-A*."""
-    raise NotImplementedError("hybrid_aco_astar.solve is not implemented yet.")
+    """Find a path from start to goal with ACO enhanced by A*-based components, each of which can be switched off.
+
+    The three components are a wall-aware hint (distance_map used as ACO's hint), pheromone seeding (a weighted A* path used as ACO's initial pheromone) and A* repair (AStarRepair used as ACO's local search). With all three off, this function is exactly aco.solve.
+
+    Args:
+        use_wall_aware_hint: Guide the ants with exact walking distances to the goal instead of straight-line distance.
+        use_pheromone_seeding: Start ACO from the pheromone of a weighted A* path found first.
+        use_astar_repair: Re-route random stretches of each iteration's best path with A*.
+        seed_weight: Weight w >= 1 of the weighted A* used for seeding. The seed path is at most w times the optimal length.
+        record_trace: Forwarded to ACO.
+        aco_kwargs: Any other aco.solve parameter (alpha, beta, rho, num_ants, tau_min, tau_max, ...).
+
+    Raises:
+        ValueError: If seed_weight is not a finite number >= 1, or if ACO rejects a parameter.
+    """
+    if not math.isfinite(seed_weight) or seed_weight < 1.0:
+        raise ValueError(f"seed_weight must be a finite number >= 1, got {seed_weight}")
+
+    # Nothing to prepare (trivial endpoints) or nothing to add (all components off): plain ACO gives the standard result.
+    any_component = use_wall_aware_hint or use_pheromone_seeding or use_astar_repair
+    if _is_trivial(grid, start, goal) or not any_component:
+        return aco_solve(grid, start, goal, seed, budget, record_trace=record_trace, **aco_kwargs)
+
+    raise NotImplementedError("The enabled hybrid components are not wired into solve yet.")
