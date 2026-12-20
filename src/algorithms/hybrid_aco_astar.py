@@ -9,12 +9,17 @@ from typing import Any
 
 import numpy as np
 
+from src.algorithms.aco import DELTA_TO_DIR
 from src.algorithms.astar import solve as astar_solve
 from src.core.grid import DIAGONAL_COST, STRAIGHT_COST, Grid
 from src.core.result import Budget, Cell, Result
 
 # A replacement segment must be shorter by more than this to count as an improvement.
 _IMPROVEMENT_EPS = 1e-9
+
+# Pheromone bounds used when the caller does not choose them. They repeat the defaults of aco.solve, and a test checks that they stay equal.
+DEFAULT_TAU_MIN = 0.01
+DEFAULT_TAU_MAX = 1.0
 
 
 def distance_map(grid: Grid, goal: Cell) -> np.ndarray:
@@ -116,6 +121,41 @@ class AStarRepair:
             path, expanded = shortcut_segment(self.grid, path, i, j)
             self.nodes_expanded += expanded
         return path
+
+
+def seed_pheromone(
+    grid: Grid,
+    path: list[Cell],
+    tau_min: float = DEFAULT_TAU_MIN,
+    tau_max: float = DEFAULT_TAU_MAX,
+    baseline: float | None = None,
+) -> np.ndarray:
+    """Build an initial pheromone tensor for ACO that favors the edges of a known path.
+
+    Every edge of the path (in the direction it is walked) gets tau_max and every other entry gets the baseline level, so the first ants are pulled towards the path but can still leave it. The baseline must be lower than tau_max, because ACO's default start is tau_max everywhere, which would make the seed invisible.
+
+    Args:
+        baseline: Pheromone on all edges not in the path. If None (the default), tau_min is used. Must lie in [tau_min, tau_max].
+
+    Returns:
+        Array of shape (height, width, 8) indexed [y, x, direction], with the direction order of aco.DELTA_TO_DIR. All values lie in [tau_min, tau_max], so ACO leaves them unchanged.
+
+    Raises:
+        ValueError: If the bounds or the baseline are invalid, or if the path contains a step that is not a legal grid move.
+    """
+    if not 0.0 < tau_min < tau_max:
+        raise ValueError(f"Need 0 < tau_min < tau_max, got tau_min={tau_min}, tau_max={tau_max}")
+    if baseline is None:
+        baseline = tau_min
+    if not tau_min <= baseline <= tau_max:
+        raise ValueError(f"baseline must lie in [{tau_min}, {tau_max}], got {baseline}")
+
+    tau = np.full((grid.height, grid.width, 8), baseline, dtype=np.float64)
+    for a, b in zip(path, path[1:]):
+        if b not in dict(grid.neighbours(a)):
+            raise ValueError(f"Illegal step {a} -> {b} in seed path")
+        tau[a[1], a[0], DELTA_TO_DIR[(b[0] - a[0], b[1] - a[1])]] = tau_max
+    return tau
 
 
 def solve(

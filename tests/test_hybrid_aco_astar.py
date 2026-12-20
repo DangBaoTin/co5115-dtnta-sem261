@@ -1,5 +1,6 @@
 """Unit tests for src/algorithms/hybrid_aco_astar.py."""
 
+import inspect
 import math
 import random
 import unittest
@@ -7,17 +8,20 @@ from pathlib import Path
 
 import numpy as np
 
-from src.algorithms import astar
+from src.algorithms import aco, astar
 from src.algorithms.hybrid_aco_astar import (
+    DEFAULT_TAU_MAX,
+    DEFAULT_TAU_MIN,
     AStarRepair,
     _grid_path_length,
     _remove_cycles,
     distance_map,
+    seed_pheromone,
     shortcut_segment,
 )
 from src.core import Grid, octile
 from src.core.movingai import load_map, load_scen
-from src.core.result import Cell
+from src.core.result import Budget, Cell
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -267,6 +271,85 @@ class TestAStarRepair(unittest.TestCase):
                 self.assertLessEqual(_grid_path_length(path), _grid_path_length(walk) + 1e-9)
                 improved += path is not walk
         self.assertGreater(improved, 0)  # guard against a vacuous test
+
+
+# --------------------------------------------------------------------------------------------------
+# seed_pheromone
+# --------------------------------------------------------------------------------------------------
+
+
+class TestSeedPheromone(unittest.TestCase):
+    # Direction indices follow aco.DELTA_TO_DIR: N=0, S=1, W=2, E=3, NW=4, NE=5, SW=6, SE=7.
+    N, S, W, E, SE = 0, 1, 2, 3, 7
+
+    def test_path_edges_are_raised_and_indexed_y_x_direction(self) -> None:
+        # 4 wide, 3 tall: a swapped [x, y] index would be out of range or hit the wrong cell.
+        grid = Grid.from_strings(["....", "....", "...."])
+        tau = seed_pheromone(grid, [(0, 0), (1, 0), (1, 1), (2, 2)], tau_min=0.1, tau_max=2.0)
+        self.assertEqual(tau.shape, (3, 4, 8))
+        self.assertEqual(tau[0, 0, self.E], 2.0)  # (0,0) -> (1,0)
+        self.assertEqual(tau[0, 1, self.S], 2.0)  # (1,0) -> (1,1)
+        self.assertEqual(tau[1, 1, self.SE], 2.0)  # (1,1) -> (2,2)
+
+    def test_only_the_walked_edges_differ_from_the_baseline(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        tau = seed_pheromone(grid, DETOUR_PATH)
+        self.assertEqual(int((tau == DEFAULT_TAU_MAX).sum()), len(DETOUR_PATH) - 1)
+        self.assertEqual(int((tau == DEFAULT_TAU_MIN).sum()), tau.size - (len(DETOUR_PATH) - 1))
+
+    def test_edges_are_directed(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        tau = seed_pheromone(grid, [(0, 0), (1, 0)])
+        self.assertEqual(tau[0, 0, self.E], DEFAULT_TAU_MAX)
+        self.assertEqual(tau[0, 1, self.W], DEFAULT_TAU_MIN)  # the way back is not seeded
+
+    def test_custom_baseline_and_bounds(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        tau = seed_pheromone(grid, STRAIGHT_PATH, tau_min=0.5, tau_max=4.0, baseline=1.5)
+        self.assertEqual(float(tau.max()), 4.0)
+        self.assertEqual(float(tau.min()), 1.5)
+
+    def test_paths_without_edges_give_a_uniform_baseline(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        for path in ([], [(0, 0)]):
+            tau = seed_pheromone(grid, path)
+            self.assertTrue((tau == DEFAULT_TAU_MIN).all())
+
+    def test_illegal_steps_raise(self) -> None:
+        grid = Grid.from_strings(["..#", "#..", "..."])
+        bad_paths = {
+            "jump": [(0, 0), (2, 0)],
+            "into a wall": [(1, 0), (2, 0)],
+            "corner cut": [(0, 0), (1, 1)],  # the wall at (0,1) blocks this diagonal
+            "repeat": [(0, 0), (0, 0)],
+        }
+        for name, path in bad_paths.items():
+            with self.subTest(name), self.assertRaises(ValueError):
+                seed_pheromone(grid, path)
+
+    def test_invalid_levels_raise(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        for kwargs in (
+            {"tau_min": 0.0},
+            {"tau_min": 1.0, "tau_max": 1.0},
+            {"tau_min": 2.0, "tau_max": 1.0},
+            {"baseline": 0.001},  # below tau_min
+            {"baseline": 1.5},  # above tau_max
+        ):
+            with self.subTest(**kwargs), self.assertRaises(ValueError):
+                seed_pheromone(grid, STRAIGHT_PATH, **kwargs)
+
+    def test_default_bounds_match_aco_defaults(self) -> None:
+        params = inspect.signature(aco.solve).parameters
+        self.assertEqual(DEFAULT_TAU_MIN, params["tau_min"].default)
+        self.assertEqual(DEFAULT_TAU_MAX, params["tau_max"].default)
+
+    def test_aco_accepts_the_seed_and_returns_a_valid_path(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        tau = seed_pheromone(grid, STRAIGHT_PATH)
+        result = aco.solve(grid, (0, 0), (4, 0), seed=0, budget=Budget(max_time=2.0), initial_pheromone=tau)
+        self.assertTrue(result.success)
+        assert_valid_grid_path(self, grid, result.path)
 
 
 # --------------------------------------------------------------------------------------------------
