@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import heapq
 import math
+import random
 from typing import Any
 
 import numpy as np
 
-from src.core.grid import Grid
+from src.algorithms.astar import solve as astar_solve
+from src.core.grid import DIAGONAL_COST, STRAIGHT_COST, Grid
 from src.core.result import Budget, Cell, Result
+
+# A replacement segment must be shorter by more than this to count as an improvement.
+_IMPROVEMENT_EPS = 1e-9
 
 
 def distance_map(grid: Grid, goal: Cell) -> np.ndarray:
@@ -37,6 +42,80 @@ def distance_map(grid: Grid, goal: Cell) -> np.ndarray:
                     dist[idx] = new_d
                     heapq.heappush(heap, (new_d, nxt))
     return np.array(dist, dtype=np.float64).reshape(height, width)
+
+
+def _grid_path_length(path: list[Cell]) -> float:
+    """Length of a path of adjacent cells (straight step 1, diagonal step sqrt(2))."""
+    return math.fsum(
+        DIAGONAL_COST if a[0] != b[0] and a[1] != b[1] else STRAIGHT_COST
+        for a, b in zip(path, path[1:])
+    )
+
+
+def _remove_cycles(path: list[Cell]) -> list[Cell]:
+    """Cut every loop out of a path: when a cell shows up again, drop everything since its first visit."""
+    kept: list[Cell] = []
+    position: dict[Cell, int] = {}
+    for cell in path:
+        if cell in position:
+            first = position[cell]
+            for dropped in kept[first + 1 :]:
+                del position[dropped]
+            del kept[first + 1 :]
+        else:
+            position[cell] = len(kept)
+            kept.append(cell)
+    return kept
+
+
+def shortcut_segment(grid: Grid, path: list[Cell], i: int, j: int) -> tuple[list[Cell], int]:
+    """Try to shorten the part of a path between path[i] and path[j] by running A* between those two cells.
+
+    If A* finds a strictly shorter route, it replaces the old segment and any loop this creates is removed. Otherwise the input path is returned unchanged. The result is always a valid grid path with the same endpoints and never longer than the input.
+
+    Returns:
+        The (possibly improved) path and the number of nodes A* expanded, which is counted even when no improvement is found.
+    """
+    if not 0 <= i < j < len(path):
+        raise ValueError(f"Need 0 <= i < j < len(path), got i={i}, j={j}, len(path)={len(path)}")
+    segment = path[i : j + 1]
+    result = astar_solve(grid, path[i], path[j])
+    if not result.success or result.length >= _grid_path_length(segment) - _IMPROVEMENT_EPS:
+        return path, result.nodes_expanded
+    # result.path includes both endpoints, so it replaces path[i..j] exactly.
+    improved = _remove_cycles(path[:i] + result.path + path[j + 1 :])
+    return improved, result.nodes_expanded
+
+
+class AStarRepair:
+    """Callable that shortens a path by re-routing a few random stretches of it with A*, used as the local-search step of ACO.
+
+    Each call makes up to 'attempts' tries. A try picks a random stretch of at most 'max_span' steps and applies shortcut_segment to it. The path never gets longer and stays a valid grid path with the same endpoints.
+
+    The random choices come from a private generator seeded with 'seed', so the same seed and the same sequence of calls give the same results. The attribute nodes_expanded accumulates all A* work done so far, so the caller can add it to the cost of the whole solve.
+    """
+
+    def __init__(self, grid: Grid, seed: int = 0, attempts: int = 3, max_span: int = 30) -> None:
+        if attempts < 1:
+            raise ValueError(f"attempts must be >= 1, got {attempts}")
+        if max_span < 2:
+            raise ValueError(f"max_span must be >= 2 (a one-step stretch cannot be shortened), got {max_span}")
+        self.grid = grid
+        self.attempts = attempts
+        self.max_span = max_span
+        self.nodes_expanded = 0
+        self._rng = random.Random(seed)
+
+    def __call__(self, path: list[Cell]) -> list[Cell]:
+        for _ in range(self.attempts):
+            size = len(path)
+            if size < 3:
+                break  # no stretch of two or more steps exists
+            i = self._rng.randrange(size - 2)
+            j = self._rng.randint(i + 2, min(i + self.max_span, size - 1))
+            path, expanded = shortcut_segment(self.grid, path, i, j)
+            self.nodes_expanded += expanded
+        return path
 
 
 def solve(

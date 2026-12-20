@@ -8,16 +8,59 @@ from pathlib import Path
 import numpy as np
 
 from src.algorithms import astar
-from src.algorithms.hybrid_aco_astar import distance_map
+from src.algorithms.hybrid_aco_astar import (
+    AStarRepair,
+    _grid_path_length,
+    _remove_cycles,
+    distance_map,
+    shortcut_segment,
+)
 from src.core import Grid, octile
 from src.core.movingai import load_map, load_scen
+from src.core.result import Cell
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+# A 5 wide, 3 tall grid with no walls, and two paths on it from (0, 0) to (4, 0).
+# The detour leaves row 0 and comes back, so its length is 2 + 3 * sqrt(2); the straight path has length 4.
+OPEN_GRID = ["." * 5] * 3
+DETOUR_PATH = [(0, 0), (0, 1), (1, 2), (2, 2), (3, 1), (4, 0)]
+STRAIGHT_PATH = [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0)]
+
+
+# --------------------------------------------------------------------------------------------------
+# Helpers
+# --------------------------------------------------------------------------------------------------
 
 
 def random_grid(rng: random.Random, width: int, height: int, wall_ratio: float) -> Grid:
     rows = ["".join("#" if rng.random() < wall_ratio else "." for _ in range(width)) for _ in range(height)]
     return Grid.from_strings(rows)
+
+
+def free_cells(grid: Grid) -> list[Cell]:
+    return [(x, y) for y in range(grid.height) for x in range(grid.width) if grid.is_free((x, y))]
+
+
+def random_walk(rng: random.Random, grid: Grid, free: list[Cell]) -> list[Cell]:
+    """A valid grid path that usually contains loops and detours."""
+    walk = [rng.choice(free)]
+    for _ in range(rng.randint(2, 40)):
+        options = grid.neighbours(walk[-1])
+        if not options:
+            break
+        walk.append(rng.choice(options)[0])
+    return walk
+
+
+def assert_valid_grid_path(testcase: unittest.TestCase, grid: Grid, path: list[Cell]) -> None:
+    for a, b in zip(path, path[1:]):
+        testcase.assertIn(b, dict(grid.neighbours(a)), f"illegal step {a} -> {b}")
+
+
+# --------------------------------------------------------------------------------------------------
+# distance_map
+# --------------------------------------------------------------------------------------------------
 
 
 class TestDistanceMap(unittest.TestCase):
@@ -75,7 +118,7 @@ class TestDistanceMapAgainstAStar(unittest.TestCase):
             with self.subTest(seed=seed, wall_ratio=wall_ratio):
                 rng = random.Random(seed)
                 grid = random_grid(rng, 14, 10, wall_ratio)
-                free = [(x, y) for y in range(grid.height) for x in range(grid.width) if grid.is_free((x, y))]
+                free = free_cells(grid)
                 goal = rng.choice(free)
                 dist = distance_map(grid, goal)
                 for start in free:
@@ -90,6 +133,145 @@ class TestDistanceMapAgainstAStar(unittest.TestCase):
         # Guard against a vacuous test: both outcomes must actually occur.
         self.assertGreater(reachable, 0)
         self.assertGreater(unreachable, 0)
+
+
+# --------------------------------------------------------------------------------------------------
+# _remove_cycles and shortcut_segment
+# --------------------------------------------------------------------------------------------------
+
+
+class TestRemoveCycles(unittest.TestCase):
+    def test_cuts_loops_back_to_first_visit(self) -> None:
+        self.assertEqual(_remove_cycles([1, 2, 3, 2, 4]), [1, 2, 4])
+        self.assertEqual(_remove_cycles([1, 2, 1, 3]), [1, 3])
+        self.assertEqual(_remove_cycles([1, 2, 3, 4, 3, 2, 5]), [1, 2, 5])
+
+    def test_path_without_loops_is_unchanged(self) -> None:
+        self.assertEqual(_remove_cycles([1, 2, 3]), [1, 2, 3])
+        self.assertEqual(_remove_cycles([]), [])
+
+
+class TestShortcutSegment(unittest.TestCase):
+    def test_whole_detour_is_replaced_by_straight_line(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        path, expanded = shortcut_segment(grid, DETOUR_PATH, 0, 5)
+        self.assertEqual(path, STRAIGHT_PATH)
+        self.assertGreater(expanded, 0)
+
+    def test_only_the_chosen_segment_changes(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        path, _ = shortcut_segment(grid, DETOUR_PATH, 1, 4)
+        self.assertEqual(path, [(0, 0), (0, 1), (1, 1), (2, 1), (3, 1), (4, 0)])
+        assert_valid_grid_path(self, grid, path)
+        self.assertLess(_grid_path_length(path), _grid_path_length(DETOUR_PATH))
+
+    def test_optimal_path_is_returned_unchanged(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        path, expanded = shortcut_segment(grid, STRAIGHT_PATH, 0, 4)
+        self.assertIs(path, STRAIGHT_PATH)
+        self.assertGreater(expanded, 0)  # the A* work is still counted
+
+    def test_walls_are_respected(self) -> None:
+        # The only way from (1,0) to (3,0) goes around the wall; both diagonals would cut its corners.
+        grid = Grid.from_strings(["..#..", "..#..", "....."])
+        around = [(1, 0), (1, 1), (1, 2), (2, 2), (3, 2), (3, 1), (3, 0)]
+        path, _ = shortcut_segment(grid, around, 0, 6)
+        self.assertEqual(path, around)
+
+    def test_invalid_indices_raise(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        for i, j in [(2, 2), (3, 1), (-1, 2), (0, 6)]:
+            with self.assertRaises(ValueError):
+                shortcut_segment(grid, DETOUR_PATH, i, j)
+
+    def test_random_walks_stay_valid_and_never_get_longer(self) -> None:
+        rng = random.Random(0)
+        grid = random_grid(rng, 12, 12, 0.15)
+        free = free_cells(grid)
+        changed = 0
+        for trial in range(200):
+            walk = random_walk(rng, grid, free)
+            if len(walk) < 2:
+                continue
+            i = rng.randrange(len(walk) - 1)
+            j = rng.randrange(i + 1, len(walk))
+            path, _ = shortcut_segment(grid, walk, i, j)
+            with self.subTest(trial=trial):
+                self.assertEqual((path[0], path[-1]), (walk[0], walk[-1]))
+                assert_valid_grid_path(self, grid, path)
+                self.assertLessEqual(_grid_path_length(path), _grid_path_length(walk) + 1e-9)
+                if path is not walk:
+                    changed += 1
+                    self.assertEqual(len(set(path)), len(path), "improved path still contains a loop")
+        self.assertGreater(changed, 0)  # guard against a vacuous test
+
+
+# --------------------------------------------------------------------------------------------------
+# AStarRepair
+# --------------------------------------------------------------------------------------------------
+
+
+class TestAStarRepair(unittest.TestCase):
+    def test_repairs_a_detour(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        repair = AStarRepair(grid, seed=0, attempts=30, max_span=10)
+        path = repair(DETOUR_PATH)
+        self.assertEqual((path[0], path[-1]), (DETOUR_PATH[0], DETOUR_PATH[-1]))
+        assert_valid_grid_path(self, grid, path)
+        self.assertLess(_grid_path_length(path), _grid_path_length(DETOUR_PATH))
+
+    def test_same_seed_gives_same_results(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        first = AStarRepair(grid, seed=7, attempts=4, max_span=10)
+        second = AStarRepair(grid, seed=7, attempts=4, max_span=10)
+        for _ in range(3):
+            self.assertEqual(first(DETOUR_PATH), second(DETOUR_PATH))
+        self.assertEqual(first.nodes_expanded, second.nodes_expanded)
+
+    def test_work_accumulates_even_without_improvement(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        repair = AStarRepair(grid, seed=0, attempts=3)
+        self.assertEqual(repair.nodes_expanded, 0)
+        self.assertEqual(repair(STRAIGHT_PATH), STRAIGHT_PATH)
+        after_first = repair.nodes_expanded
+        self.assertGreater(after_first, 0)
+        repair(STRAIGHT_PATH)
+        self.assertGreater(repair.nodes_expanded, after_first)
+
+    def test_paths_with_fewer_than_three_cells_are_untouched(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        repair = AStarRepair(grid)
+        for path in ([], [(0, 0)], [(0, 0), (1, 0)]):
+            self.assertEqual(repair(path), path)
+        self.assertEqual(repair.nodes_expanded, 0)
+
+    def test_invalid_parameters_raise(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        with self.assertRaises(ValueError):
+            AStarRepair(grid, attempts=0)
+        with self.assertRaises(ValueError):
+            AStarRepair(grid, max_span=1)
+
+    def test_random_walks_stay_valid_and_never_get_longer(self) -> None:
+        rng = random.Random(1)
+        grid = random_grid(rng, 12, 12, 0.15)
+        free = free_cells(grid)
+        repair = AStarRepair(grid, seed=1, attempts=3, max_span=8)
+        improved = 0
+        for trial in range(100):
+            walk = random_walk(rng, grid, free)
+            path = repair(walk)
+            with self.subTest(trial=trial):
+                self.assertEqual((path[0], path[-1]), (walk[0], walk[-1]))
+                assert_valid_grid_path(self, grid, path)
+                self.assertLessEqual(_grid_path_length(path), _grid_path_length(walk) + 1e-9)
+                improved += path is not walk
+        self.assertGreater(improved, 0)  # guard against a vacuous test
+
+
+# --------------------------------------------------------------------------------------------------
+# solve
+# --------------------------------------------------------------------------------------------------
 
 
 @unittest.skip("Pending implementation of hybrid_aco_astar.solve")
