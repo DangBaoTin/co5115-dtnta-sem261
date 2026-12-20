@@ -166,8 +166,8 @@ def draw_path(
 
     _draw_endpoints(ax, start, goal, _marker_size(grid))
     if any(result.path for result in items):
-        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.02), ncol=min(3, len(items)),
-                  fontsize=8, frameon=False)
+        ax.legend(loc="upper center", bbox_to_anchor=(0.5, 0.0), borderaxespad=2.0,
+                  ncol=min(3, len(items)), fontsize=8, frameon=False)
     fig.tight_layout()
 
     if output_path is None:
