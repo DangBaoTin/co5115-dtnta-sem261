@@ -1,0 +1,111 @@
+% Theta* (Owner: P2). Included from 03_algorithms.tex.
+\subsection{Theta*: any-angle search on the grid}
+\label{sec:theta}
+
+\paragraph{Motivation.}
+A path found by A* on the 8-connected grid may only move in multiples of
+\(45^\circ\), so a straight line at any other angle becomes a staircase of
+cardinal and diagonal steps. Fig.~\ref{fig:p2-zigzag} shows the effect on an
+open \(30\times18\) map: A* returns a valid shortest grid path of length
+33.21 made of 27 steps, while the straight segments that a robot could actually
+follow give a path of length 31.02 with only two segments. Theta*
+\cite{daniel2010theta} searches for such \emph{any-angle} paths directly.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.49\linewidth]{assets/p2/zigzag_astar.pdf}\hfill
+  \includegraphics[width=0.49\linewidth]{assets/p2/zigzag_theta.pdf}
+  \caption{A* on the 8-connected grid (left) and Theta* (right) on the same
+  map. Shaded cells were expanded. Theta* expands 38 cells against 92 for A*
+  and returns a path that is 6.6\% shorter.}
+  \label{fig:p2-zigzag}
+\end{figure}
+
+\paragraph{Idea.}
+Theta* is A* with a single change in how a neighbour is updated
+(Algorithm~\ref{alg:theta}). When the expanded cell \(s\) updates a neighbour
+\(s'\), it first asks whether the parent of \(s\) can see \(s'\). If so,
+\(s'\) is linked straight to \(\mathit{parent}(s)\) (\emph{path~2}), skipping
+\(s\); otherwise \(s'\) is linked to \(s\) exactly as in A* (\emph{path~1}).
+Because the shortcut changes \(g(s')\) while the search runs, it also changes
+the order in which cells are expanded. This differs from running A* first and
+straightening its path afterwards (post-smoothing). The returned path lists only
+the turning points, so consecutive vertices need not be adjacent cells.
+
+\paragraph{Our model.}
+Daniel et al.\ place vertices at cell corners and treat the agent as a point
+\cite{daniel2010theta}. We place vertices at cell centres instead, so that
+Theta* shares its coordinates, start and goal cells, and movement rule with
+A*, JPS, and the MovingAI scenarios. A segment between two cell centres has
+\emph{line of sight} when
+\begin{enumerate}
+  \item every cell whose interior the segment crosses is free, and
+  \item at every grid corner (integer point) that the segment passes through,
+        all four cells around that corner are free.
+\end{enumerate}
+Rule~2 is the no-corner-cutting rule written for segments of any length: a
+diagonal step passes through exactly one corner, whose four cells are the two
+endpoints and the two cardinal cells that the grid model requires to be free.
+Rule~2 is stricter than the original definition, which lets a segment touch the
+corner of a blocked cell and even pass between two diagonally touching blocked
+cells \cite[Sec.~2 and Appendix~A]{daniel2010theta}. Our Theta* therefore
+solves a slightly more constrained problem, and its path lengths are not
+directly comparable with the tables in that paper.
+
+We test line of sight by walking the cells crossed by the segment
+(an Amanatides--Woo traversal \cite{amanatides1987fast}). From a cell centre,
+the segment meets its \(i\)-th vertical grid line at
+\(t=(2i+1)/(2|\Delta x|)\) and its \(j\)-th horizontal grid line at
+\(t=(2j+1)/(2|\Delta y|)\). Comparing the integers \((2i+1)|\Delta y|\) and
+\((2j+1)|\Delta x|\) tells which line comes first; equality means the segment
+passes exactly through a corner. The test is exact, needs no floating-point
+tolerance, and costs \(O(|\Delta x|+|\Delta y|)\).
+
+The heuristic is the Euclidean distance \(h(s)=\lVert s-s_{goal}\rVert_2\).
+Waypoint distances use \(\lVert\cdot\rVert_2\), and the reported path length
+is recomputed from the returned waypoints with compensated summation, so it
+matches the runner's independent check.
+
+\begin{algorithm}[!htbp]
+  \caption{Basic Theta* (cell centres, no corner cutting)}
+  \label{alg:theta}
+  \begin{algorithmic}[1]
+    \Function{ThetaStar}{$G, s_{start}, s_{goal}$}
+      \State $g(s_{start}) \gets 0$;\quad $\mathit{parent}(s_{start}) \gets s_{start}$
+      \State $\mathit{OPEN} \gets \{(h(s_{start}), s_{start})\}$;\quad $\mathit{CLOSED} \gets \emptyset$
+      \While{$\mathit{OPEN} \neq \emptyset$}
+        \State $s \gets$ cell in $\mathit{OPEN}$ with the smallest $g(s)+h(s)$ (ties: smaller $h$)
+        \If{$s \in \mathit{CLOSED}$} \textbf{continue} \Comment{stale heap entry}
+        \EndIf
+        \If{$s = s_{goal}$} \Return path obtained by following $\mathit{parent}$ from $s_{goal}$
+        \EndIf
+        \State $\mathit{CLOSED} \gets \mathit{CLOSED} \cup \{s\}$
+        \For{each $s' \in \mathrm{Neighbours}_8(s) \setminus \mathit{CLOSED}$}
+          \State \Call{UpdateVertex}{$s, s'$}
+        \EndFor
+      \EndWhile
+      \State \Return no path
+    \EndFunction
+    \Statex
+    \Procedure{UpdateVertex}{$s, s'$}
+      \State $p \gets \mathit{parent}(s)$
+      \If{$p \neq s$ \textbf{and} \Call{LineOfSight}{$p, s'$}} \Comment{path 2}
+        \State $(\mathit{cand}, \mathit{par}) \gets (g(p) + \lVert p - s' \rVert_2,\; p)$
+      \Else \Comment{path 1, as in A*}
+        \State $(\mathit{cand}, \mathit{par}) \gets (g(s) + c(s, s'),\; s)$
+      \EndIf
+      \If{$\mathit{cand} < g(s')$}
+        \State $g(s') \gets \mathit{cand}$;\quad $\mathit{parent}(s') \gets \mathit{par}$
+        \State push $(g(s') + h(s'), s')$ onto $\mathit{OPEN}$
+      \EndIf
+    \EndProcedure
+  \end{algorithmic}
+\end{algorithm}
+
+\paragraph{Path smoothness.}
+Besides length, we measure how much a path turns. Collinear consecutive
+segments in the same direction are first merged, so a straight run of A* steps
+counts as one segment. For consecutive directions \(u\) and \(v\), the turning
+angle is \(\theta=\operatorname{atan2}(|u\times v|,\, u\cdot v)\in[0,\pi]\).
+We report the number of turns (\(\theta>0\)) and the total turning angle
+\(\sum\theta\) in radians. Both are computed exactly from integer coordinates.
