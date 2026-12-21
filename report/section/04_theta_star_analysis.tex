@@ -86,7 +86,7 @@ cells. Three design limits cause this:
 The counterexample is a regression test, so the reported numbers always match
 the code.
 
-\begin{figure}[t]
+\begin{figure}[!ht]
   \centering
   \includegraphics[width=0.62\linewidth]{assets/p2/counterexample.pdf}
   \caption{Basic Theta* is not optimal. A* and Theta* both return length 6;
@@ -139,7 +139,7 @@ the two tuning maps random512-10-0 and 32room\_000 and draw 200 start--goal
 pairs per family with a fixed seed (\texttt{experiments/p2\_optimality.py}).
 Table~\ref{tab:p2-gap} summarises the results.
 
-\begin{table}[t]
+\begin{table}[!ht]
   \centering
   \caption{Theta* on 200 seeded \(32\times32\) windows per family, cut from
   random512-10-0 (Random) and 32room\_000 (Rooms). ``Optimum'' is the exact
@@ -180,7 +180,7 @@ Rooms map of Fig.~\ref{fig:p2-rooms}, Theta* is 5.2\% shorter than A*
 line-of-sight check. Shorter paths therefore come at a runtime cost that grows
 with the map size, as the complexity bound predicts.
 
-\begin{figure}[t]
+\begin{figure}[!ht]
   \centering
   \includegraphics[width=0.7\linewidth]{assets/p2/rooms_32room_000.pdf}
   \caption{A* and Theta* on 32room\_000 (\(512\times512\)). Dots mark the

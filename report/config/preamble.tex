@@ -1,8 +1,251 @@
-\usepackage[utf8]{inputenc}
-\usepackage{amsmath,amssymb}
-\usepackage{graphicx}
-\usepackage{booktabs}
-\usepackage[pass]{geometry}
-\usepackage{hyperref}
+% ==================================================
+% 1. PACKAGES
+% ==================================================
+
+% Language and font encoding
+\usepackage[utf8]{vietnam}
+\usepackage[english]{babel}
+
+% Page layout
+\usepackage[
+    a4paper,
+    left=30mm,
+    right=20mm,
+    top=30mm,
+    bottom=35mm,
+    heightrounded
+]{geometry}
+
+% Mathematics
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{bm}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
+
+% Images and tables
+\usepackage{graphicx}
+\usepackage[export]{adjustbox}
+\graphicspath{{assets/}{figures/}}
+\usepackage{float}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+
+% Code formatting
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    language=Python,
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4
+}
+
+\lstset{style=mystyle}
+
+% Other formatting
+\usepackage[normalem]{ulem}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{enumitem}
+
+% TikZ
+\usepackage{tikz}
+\usetikzlibrary{
+    arrows,
+    arrows.meta,
+    backgrounds,
+    positioning,
+    shapes,
+    calc,
+    fit
+}
+
+% Hyperlinks
+\usepackage[unicode]{hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue,
+    pdftitle={Metaheuristics vs Heuristic Search},
+    pdfsubject={Advanced Algorithms}
+}
+
+% ==================================================
+% 2. THEOREM ENVIRONMENTS
+% ==================================================
+
+\theoremstyle{plain}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{property}{Property}[section]
+\newtheorem{proposition}{Proposition}[section]
+\newtheorem{corollary}[proposition]{Corollary}
+\newtheorem{lemma}[proposition]{Lemma}
+
+\theoremstyle{definition}
+
+\newtheorem{definition}{Definition}[section]
+\newtheorem{assumption}{Assumption}[section]
+\newtheorem{problem}{Problem}[section]
+\newtheorem{example}{Example}[section]
+
+\theoremstyle{remark}
+
+\newtheorem{remark}{Remark}[section]
+
+% ==================================================
+% 3. DOCUMENT SETTINGS
+% ==================================================
+
+% Table of contents and lists
+\AtBeginDocument{
+    \renewcommand{\contentsname}{Table of Contents}
+    \renewcommand{\listfigurename}{List of Figures}
+    \renewcommand{\listtablename}{List of Tables}
+    \renewcommand{\refname}{References}
+    \renewcommand{\abstractname}{Abstract}
+}
+
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+
+% Paragraph formatting: no indent, a blank gap between paragraphs
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{9pt}
+
+% Tighter lists: the space above and below a list is smaller than the paragraph gap.
+\setlist{itemsep=2pt, parsep=0pt, topsep=-4pt, partopsep=0pt}
+
+% Section titles: more space above than below, so each title groups with the text
+% that follows it.
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{24pt plus 4pt minus 2pt}{2pt}
+\titlespacing*{\subsection}{0pt}{20pt plus 4pt minus 2pt}{0pt}
+\titlespacing*{\subsubsection}{0pt}{16pt plus 3pt minus 2pt}{0pt}
+
+% Run-in \paragraph headings: no extra space above, since \parskip already supplies the gap.
+\makeatletter
+\renewcommand{\paragraph}{\@startsection{paragraph}{4}{0pt}%
+    {0pt}{-1em}{\normalfont\normalsize\bfseries}}
+\makeatother
+\setlength{\tabcolsep}{8pt}
+\setlength{\emergencystretch}{3em}
+
+% Line spacing
+\onehalfspacing
+
+% General formatting
+\sloppy
+\setlength{\headheight}{40pt}
+
+% Figure captions
+\captionsetup[figure]{
+    position=bottom,
+    labelfont={small,bf},
+    textfont={small,it},
+    skip=6pt
+}
+
+% Table captions
+\captionsetup[table]{
+    position=top,
+    labelfont={small,bf},
+    textfont={small,it},
+    skip=6pt
+}
+
+% Float spacing
+\setlength{\floatsep}{5pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{5pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+
+% Code and table helpers
+\newcommand{\tab}{\hspace*{1cm}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\tablefont}{\small\linespread{1.1}\selectfont}
+
+% Mathematical operators
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+% Mathematical notation
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\abs}[1]{\left| #1 \right|}
+
+% Pending content marker
+\newcommand{\todo}[1]{\textcolor{red!75!black}{[TODO: #1]}}
+
+% University logo
+\newcommand{\schoollogo}[1]{
+    \IfFileExists{assets/hcmut.png}{
+        \includegraphics[width=#1,keepaspectratio]{assets/hcmut.png}
+    }{
+        \fbox{\parbox[c][#1][c]{#1}{\centering\tiny HCMUT}}
+    }
+}
+
+% ==================================================
+% 4. HEADER AND FOOTER
+% ==================================================
+
+\pagestyle{fancy}
+
+\fancyhead{}
+\fancyfoot{}
+
+% Header
+\fancyhead[L]{
+    \begin{tabular}{rl}
+        \begin{picture}(25,15)(0,0)
+            \put(0,-8){
+                \schoollogo{8mm}
+            }
+        \end{picture}
+        &
+        \begin{tabular}{l}
+            \textbf{\small\ttfamily
+                Ho Chi Minh City University of Technology}\\
+            \textbf{\small\ttfamily
+                Faculty of Computer Science and Engineering}
+        \end{tabular}
+    \end{tabular}
+}
+
+\fancyhead[R]{}
+
+% Footer
+\fancyfoot[L]{\scriptsize\ttfamily Advanced Algorithms (CO5115)}
+% Front matter shows the roman number only; the body shows page/total.
+\newcommand{\bodyfooter}{\fancyfoot[R]{\scriptsize\ttfamily Page \thepage/\pageref{LastPage}}}
+\fancyfoot[R]{\scriptsize\ttfamily Page \thepage}
+
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0.3pt}

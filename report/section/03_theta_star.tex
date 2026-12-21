@@ -11,7 +11,7 @@ open \(30\times18\) map: A* returns a valid shortest grid path of length
 follow give a path of length 31.02 with only two segments. Theta*
 \cite{daniel2010theta} searches for such \emph{any-angle} paths directly.
 
-\begin{figure}[t]
+\begin{figure}[!ht]
   \centering
   \includegraphics[width=0.49\linewidth]{assets/p2/zigzag_astar.pdf}\hfill
   \includegraphics[width=0.49\linewidth]{assets/p2/zigzag_theta.pdf}
@@ -66,10 +66,12 @@ Waypoint distances use \(\lVert\cdot\rVert_2\), and the reported path length
 is recomputed from the returned waypoints with compensated summation, so it
 matches the runner's independent check.
 
-\begin{algorithm}[!htbp]
-  \caption{Basic Theta* (cell centres, no corner cutting)}
-  \label{alg:theta}
-  \begin{algorithmic}[1]
+\par\medskip\noindent\hrule\smallskip
+% \captionof leaves \parskip at 0, so keep it inside a group.
+{\captionof{algorithm}{Basic Theta* (cell centres, no corner cutting)}
+\label{alg:theta}}
+\vspace{-4pt}\hrule\smallskip
+{\begin{algorithmic}[1]
     \Function{ThetaStar}{$G, s_{start}, s_{goal}$}
       \State $g(s_{start}) \gets 0$;\quad $\mathit{parent}(s_{start}) \gets s_{start}$
       \State $\mathit{OPEN} \gets \{(h(s_{start}), s_{start})\}$;\quad $\mathit{CLOSED} \gets \emptyset$
@@ -99,8 +101,8 @@ matches the runner's independent check.
         \State push $(g(s') + h(s'), s')$ onto $\mathit{OPEN}$
       \EndIf
     \EndProcedure
-  \end{algorithmic}
-\end{algorithm}
+  \end{algorithmic}}
+\smallskip\hrule\vspace{\parskip}
 
 \paragraph{Path smoothness.}
 Besides length, we measure how much a path turns. Collinear consecutive
