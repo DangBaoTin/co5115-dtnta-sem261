@@ -1,0 +1,205 @@
+% Theta* analysis (Owner: P2). Included from 04_algorithm_analysis.tex.
+\subsection{Theta*: correctness, guarantees, and complexity}
+\label{sec:theta-analysis}
+
+Throughout, \(G=(V,E)\) is the 8-connected grid graph without corner cutting,
+\(N(s)\) denotes the neighbours of \(s\) in \(G\), \(\mathrm{LoS}(a,b)\) is
+the line-of-sight test of Section~\ref{sec:theta}, and
+\(d(a,b)=\lVert a-b\rVert_2\).
+
+\paragraph{Line of sight agrees with the grid.}
+\textbf{Lemma 1.} For adjacent cells \(u\) and \(v\),
+\(\mathrm{LoS}(u,v)\) holds if and only if \(v\in N(u)\).
+
+\emph{Proof.} A cardinal step joins two cell centres along a line through cell
+interiors only; it passes through no grid corner, so \(\mathrm{LoS}\) requires
+exactly that both cells are free, as \(G\) does. A diagonal step from
+\((x,y)\) to \((x\pm1,y\pm1)\) passes through exactly one grid corner, and the
+four cells around it are \(u\), \(v\), and the two cardinal cells. Rule~2
+requires all four to be free, which is the no-corner-cutting condition of
+\(G\). \(\square\)
+
+Lemma~1 is checked by a unit test that compares \(\mathrm{LoS}\) with
+\(N(\cdot)\) for every adjacent pair on 200 seeded random \(8\times 8\) maps.
+If \(\mathrm{LoS}\) were looser than \(G\), Theta* could take shortcuts that
+the movement rule forbids, and the runner would accept them because it uses the
+same test. If it were stricter, valid A* paths would fail validation and the
+invariant below would break.
+
+\paragraph{Invariant.}
+\textbf{Lemma 2.} At every point of the search, every cell \(s\neq s_{start}\)
+that has a parent satisfies
+(a) \(\mathrm{LoS}(\mathit{parent}(s), s)\),
+(b) \(g(s) = g(\mathit{parent}(s)) + d(\mathit{parent}(s), s)\), and
+(c) \(\mathit{parent}(s)\) is in \(\mathit{CLOSED}\) or equals \(s_{start}\).
+
+\emph{Proof.} Parents and \(g\)-values change only together in
+\textsc{UpdateVertex}. Path~2 checks \(\mathrm{LoS}(p,s')\) explicitly; path~1
+links \(s'\) to the adjacent cell \(s\), so (a) follows from Lemma~1. In both
+cases (b) holds by construction. For (c), path~1 uses \(s\), which has just
+been closed, and path~2 uses \(\mathit{parent}(s)\), which is closed or the
+start by induction. Closed cells are never updated again, so the right-hand
+side of (b) never changes after the link is made. \(\square\)
+
+Following parent pointers from any cell therefore yields a path whose segments
+all have line of sight and whose length is exactly \(g(s)\).
+
+\paragraph{Termination and completeness.}
+\textbf{Theorem 3.} Theta* terminates on every finite grid. It returns a valid
+path of length \(g(s_{goal})\) if and only if \(s_{goal}\) is reachable from
+\(s_{start}\) in \(G\), and reports failure otherwise.
+
+\emph{Proof.} Every cell is closed at most once, and each expansion pushes at
+most eight heap entries, so the loop runs at most \(9|V|\) times. Suppose
+\(s_{goal}\) is reachable but the search ends with an empty \(\mathit{OPEN}\).
+Every neighbour of a closed cell received a finite \(g\)-value and a heap entry
+(path~1 always offers \(g(s)+c(s,s')\)), so it was eventually closed. Hence the
+closed set contains every cell reachable from \(s_{start}\), including
+\(s_{goal}\), which would have been returned when popped; this is a
+contradiction. Validity and length follow from Lemma~2. If \(s_{goal}\) is
+unreachable, no path to it exists, and the search ends when \(\mathit{OPEN}\)
+is empty. \(\square\)
+
+The set of cells Theta* can reach is the same as for A*: it fails exactly when
+A* fails. Our property tests confirm this on seeded random maps.
+
+\paragraph{Basic Theta* is not optimal.}
+Theta* is complete, but it is not guaranteed to find shortest any-angle paths
+\cite{daniel2010theta}.
+Fig.~\ref{fig:p2-counter} is a \(5\times4\) counterexample under our model.
+Theta* returns \((3,2)\to(3,0)\to(1,0)\to(1,1)\to(0,1)\) of length 6. The
+shortest any-angle path \((3,2)\to(3,0)\to(2,0)\to(0,1)\) has length
+\(3+\sqrt5\approx5.236\), so Theta* is 14.6\% longer. When \((2,0)\) is
+expanded, its parent \((3,0)\) can see \((1,0)\), so \((1,0)\) is linked to
+\((3,0)\) and \((2,0)\) disappears from the parent chain. The segment
+\((2,0)\to(0,1)\) needed by the optimum is never considered, because Theta*
+only tries the parent of the cell being expanded and never reopens closed
+cells. Three design limits cause this:
+\begin{itemize}
+  \item a new vertex can only be linked to \(s\) or \(\mathit{parent}(s)\), not
+        to any other visible cell;
+  \item closed cells are never reopened, so a better parent found later is not
+        propagated;
+  \item the bend points of an optimal path can be dropped by an earlier
+        shortcut, as above.
+\end{itemize}
+The counterexample is a regression test, so the reported numbers always match
+the code.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.62\linewidth]{assets/p2/counterexample.pdf}
+  \caption{Basic Theta* is not optimal. A* and Theta* both return length 6;
+  the shortest any-angle path (green) has length \(3+\sqrt5\approx5.236\).}
+  \label{fig:p2-counter}
+\end{figure}
+
+\paragraph{Heuristic.}
+The Euclidean distance never overestimates the length of any path, grid or
+any-angle, and satisfies the triangle inequality, so it is admissible and
+consistent for this problem. The octile distance is consistent for A* on
+\(G\) but not admissible here: from \((0,0)\) to \((2,1)\) on an empty map it
+gives \(1+\sqrt2\approx2.414\), while the true any-angle distance is
+\(\sqrt5\approx2.236\). The implementation keeps octile and the zero heuristic
+as options for the ablation study.
+
+\paragraph{Complexity.}
+Let \(|V|\) be the number of free cells, and \(W\) and \(H\) the map width and
+height.
+\begin{itemize}
+  \item \emph{Expansions.} The closed set ensures each cell is expanded at most
+        once: at most \(|V|\) expansions.
+  \item \emph{Line-of-sight checks.} Each expansion examines at most eight
+        neighbours and makes at most one check per neighbour. A check walks at
+        most \(|\Delta x|+|\Delta y| \le W+H\) cells.
+  \item \emph{Priority queue.} A binary heap with lazy deletion receives at
+        most \(8|V|\) entries, each costing \(O(\log|V|)\).
+\end{itemize}
+The worst-case time is therefore
+\[
+  O\!\left(|V|\,(\log|V| + W + H)\right),
+\]
+compared with \(O(|V|\log|V|)\) for A*. Memory is \(O(|V|)\) for the
+\(g\)-values, parent pointers, closed set, and heap. On a square map of side
+\(s\) we have \(|V|=O(s^2)\), so the bound grows as \(O(s^2\log s)\) for A* and
+up to \(O(s^3)\) for Theta*. The log--log scaling run should therefore show a
+slope between 2 and 3 for Theta*, and profiling should identify the
+line-of-sight test as its main cost.
+% TODO (P2, after the scaling and profiling runs): report the fitted slope for
+% Theta* on Berlin 256/512/1024 and its top cProfile entries.
+
+\paragraph{Optimality gap on small maps.}
+On the main benchmark the gap is measured against 8-connected A*
+(Experiments section), and it is negative for Theta* because the two algorithms solve
+different movement models. To measure how far Theta* is from its own optimum,
+we also compute the exact any-angle optimum: the shortest path in the
+visibility graph that joins every pair of mutually visible free cells. This
+needs \(O(|V|^2)\) line-of-sight checks, so we cut \(32\times32\) windows from
+the two tuning maps random512-10-0 and 32room\_000 and draw 200 start--goal
+pairs per family with a fixed seed (\texttt{experiments/p2\_optimality.py}).
+Table~\ref{tab:p2-gap} summarises the results.
+
+\begin{table}[t]
+  \centering
+  \caption{Theta* on 200 seeded \(32\times32\) windows per family, cut from
+  random512-10-0 (Random) and 32room\_000 (Rooms). ``Optimum'' is the exact
+  any-angle optimum. Gaps are percentages; brackets give the interquartile
+  range. Turns, turning angles, and expanded cells are medians.}
+  \label{tab:p2-gap}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lcc}
+    \toprule
+    & Random & Rooms \\
+    \midrule
+    Equals the optimum & 29 / 200 & 112 / 200 \\
+    Gap to optimum, median [IQR] & 0.65 [0.11, 1.73] & 0.00 [0.00, 0.40] \\
+    Gap to optimum, max & 5.83 & 1.52 \\
+    Gap to A*, median [IQR] & \(-4.86\) [\(-5.99\), \(-3.78\)] & \(-5.31\) [\(-6.57\), \(-3.02\)] \\
+    A* gap to optimum, median & 6.39 & 5.79 \\
+    Turns, A* / Theta* & 6 / 2 & 4 / 1 \\
+    Turning angle (rad), A* / Theta* & 4.71 / 1.24 & 3.14 / 0.83 \\
+    Expanded cells, A* / Theta* & 57 / 53.5 & 79.5 / 57.5 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Three observations follow. First, Theta* is close to optimal but not exact: on
+the Random windows it misses the optimum in 171 of 200 cases, by a median of
+0.65\% and at most 5.83\%, while on the Rooms windows, with long straight walls,
+it is optimal in 56\% of cases. Second, Theta* removes most of the length that
+the 8-connected model adds: A* is about 6\% above the any-angle optimum, and
+Theta* recovers most of it. Third, Theta* paths turn far less, with roughly a
+quarter of the total turning angle of A*. In all 400 instances, Theta* was
+never longer than A*. This is an observation, not a theorem; Basic Theta*
+carries no such guarantee.
+
+The small windows favour Theta* in expansions. On the full \(512\times512\)
+Rooms map of Fig.~\ref{fig:p2-rooms}, Theta* is 5.2\% shorter than A*
+(771.9 vs.\ 814.6) but expands more cells (99{,}127 vs.\ 94{,}422), each with a
+line-of-sight check. Shorter paths therefore come at a runtime cost that grows
+with the map size, as the complexity bound predicts.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.7\linewidth]{assets/p2/rooms_32room_000.pdf}
+  \caption{A* and Theta* on 32room\_000 (\(512\times512\)). Dots mark the
+  Theta* waypoints.}
+  \label{fig:p2-rooms}
+\end{figure}
+
+\paragraph{Design choices.}
+\begin{itemize}
+  \item \emph{Cell centres instead of corners}, so all solvers share one
+        coordinate system and one movement rule.
+  \item \emph{Line of sight stricter than the original paper} (Rule~2), so that
+        Lemma~1 holds and every Theta* segment respects no corner cutting.
+  \item \emph{Exact integer traversal}, so line of sight never depends on a
+        floating-point tolerance, even for segments through grid corners.
+  \item \emph{Euclidean heuristic}, the only one of the three that is
+        admissible for any-angle paths.
+  \item \emph{Same tie-breaking and deadline checks as our A*}, so differences
+        in expansions and runtime come from the algorithm, not the harness.
+\end{itemize}
+Lazy Theta* \cite{nash2010lazy} defers line-of-sight checks until a cell is
+expanded and would reduce their number; we leave it as an extension.
