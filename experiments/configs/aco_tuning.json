@@ -1,0 +1,26 @@
+{
+  "benchmark": "aco_tuning",
+  "budget": {"max_evals": 2000, "max_time": 2.0},
+  "instances": [
+    {"family": "random", "map": "../../data/maps/tuning/random512-10-0.map", "case_groups": {"short": [30], "near": [100], "medium": [500], "long": [1000]}},
+    {"family": "random", "map": "../../data/maps/tuning/random512-20-0.map", "case_groups": {"short": [30], "near": [100], "medium": [500], "long": [1000]}},
+    {"family": "random", "map": "../../data/maps/tuning/random512-30-0.map", "case_groups": {"short": [30], "near": [100], "medium": [500], "long": [1000]}},
+    {"family": "rooms", "map": "../../data/maps/tuning/8room_000.map", "case_groups": {"short": [30], "near": [100], "medium": [500], "long": [1000]}},
+    {"family": "rooms", "map": "../../data/maps/tuning/32room_000.map", "case_groups": {"short": [30], "near": [100], "medium": [500], "long": [1000]}}
+  ],
+  "solvers": [
+    {"algorithm": "astar", "params": {"w": 1}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 1.0, "beta": 2.0, "rho": 0.1, "num_ants": 20}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 0.5, "beta": 2.0, "rho": 0.1, "num_ants": 20}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 2.0, "beta": 2.0, "rho": 0.1, "num_ants": 20}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 1.0, "beta": 0.0, "rho": 0.1, "num_ants": 20}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 1.0, "beta": 1.0, "rho": 0.1, "num_ants": 20}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 1.0, "beta": 4.0, "rho": 0.1, "num_ants": 20}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 1.0, "beta": 8.0, "rho": 0.1, "num_ants": 20}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 1.0, "beta": 2.0, "rho": 0.05, "num_ants": 20}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 1.0, "beta": 2.0, "rho": 0.2, "num_ants": 20}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 1.0, "beta": 2.0, "rho": 0.5, "num_ants": 20}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 1.0, "beta": 2.0, "rho": 0.1, "num_ants": 10}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 1.0, "beta": 2.0, "rho": 0.1, "num_ants": 40}}
+  ]
+}

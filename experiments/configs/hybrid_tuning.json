@@ -1,0 +1,32 @@
+{
+  "benchmark": "hybrid_tuning",
+  "budget": {"max_evals": 2000, "max_time": 2.0},
+  "instances": [
+    {"family": "random", "map": "../../data/maps/tuning/random512-10-0.map", "case_groups": {"short": [30], "near": [100], "medium": [500], "long": [1000]}},
+    {"family": "random", "map": "../../data/maps/tuning/random512-20-0.map", "case_groups": {"short": [30], "near": [100], "medium": [500], "long": [1000]}},
+    {"family": "random", "map": "../../data/maps/tuning/random512-30-0.map", "case_groups": {"short": [30], "near": [100], "medium": [500], "long": [1000]}},
+    {"family": "rooms", "map": "../../data/maps/tuning/8room_000.map", "case_groups": {"short": [30], "near": [100], "medium": [500], "long": [1000]}},
+    {"family": "rooms", "map": "../../data/maps/tuning/32room_000.map", "case_groups": {"short": [30], "near": [100], "medium": [500], "long": [1000]}}
+  ],
+  "solvers": [
+    {"algorithm": "astar", "params": {"w": 1}},
+    {"algorithm": "aco", "seeds": [0, 1, 2, 3, 4], "params": {"alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "seed_weight": 1.0}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "seed_weight": 1.5}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "seed_weight": 3.0}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "polish_rounds": 0}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "polish_rounds": 30}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "polish_rounds": 300}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "repair_max_span": 10}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "repair_max_span": 60}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "repair_attempts": 1}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "repair_attempts": 6}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "seed_baseline": 0.1}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "tau_min": 0.0001}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "repair_max_span": 120}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "repair_max_span": 240}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "seed_weight": 1.5, "polish_rounds": 300, "repair_max_span": 120}},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2, 3, 4], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true, "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20, "polish_rounds": 300, "repair_max_span": 120}}
+  ]
+}
