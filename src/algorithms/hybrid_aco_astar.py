@@ -160,6 +160,18 @@ def seed_pheromone(
     return tau
 
 
+def _polish_path(path: list[Cell], repair: AStarRepair, rounds: int, deadline: float | None) -> list[Cell]:
+    """Apply the repair to a path up to 'rounds' times, stopping early if the deadline (a perf_counter time) has passed.
+
+    The result is never longer than the input and keeps the same endpoints.
+    """
+    for _ in range(rounds):
+        if deadline is not None and perf_counter() >= deadline:
+            break
+        path = repair(path)
+    return path
+
+
 def _remaining_budget(budget: Budget | None, elapsed: float) -> Budget | None:
     """The budget left for ACO after 'elapsed' seconds of preparation, or None if the time limit is already used up.
 
@@ -203,7 +215,7 @@ def _run_aco_after_prep(
             success=False,
             length=math.inf,
             runtime=prep_time,
-            nodes_expanded=prep_nodes,
+            nodes_expanded=prep_nodes + (repair.nodes_expanded if repair is not None else 0),
             evaluations=0,
             history=[],
             trace=[] if record_trace else None,
@@ -242,30 +254,36 @@ def solve(
     use_astar_repair: bool = True,
     seed_weight: float = 2.0,
     repair_attempts: int = 3,
-    repair_max_span: int = 30,
+    repair_max_span: int = 120,
+    polish_rounds: int = 100,
+    seed_baseline: float | None = None,
     record_trace: bool = False,
     **aco_kwargs: Any,
 ) -> Result:
     """Find a path from start to goal with ACO enhanced by A*-based components, each of which can be switched off.
 
-    The three components are a wall-aware hint (distance_map used as ACO's hint), pheromone seeding (a weighted A* path used as ACO's initial pheromone) and A* repair (AStarRepair used as ACO's local search). With all three off, this function is exactly aco.solve.
+    The three components are a wall-aware hint (distance_map used as ACO's hint), pheromone seeding (a weighted A* path used as ACO's initial pheromone) and A* repair (AStarRepair used as ACO's local search and to polish the seed path). With all three off, this function is exactly aco.solve.
 
     Args:
         use_wall_aware_hint: Guide the ants with exact walking distances to the goal instead of straight-line distance.
         use_pheromone_seeding: Start ACO from the pheromone of a weighted A* path found first.
-        use_astar_repair: Re-route random stretches of each iteration's best path with A*.
+        use_astar_repair: Re-route random stretches of each iteration's best path with A*, and, if seeding is also on, of the seed path before ACO starts.
         seed_weight: Weight w >= 1 of the weighted A* used for seeding. The seed path is at most w times the optimal length.
         repair_attempts: How many stretches of the path A* repair tries to shorten per call (see AStarRepair).
         repair_max_span: The longest stretch, in steps, that A* repair tries to shorten (see AStarRepair).
+        polish_rounds: With both pheromone seeding and A* repair on, how many times the repair is applied to the seed path before ACO starts, which removes most of its detours cheaply. Use 0 to keep the raw seed path.
+        seed_baseline: Pheromone level of every edge that is not on the seed path (see seed_pheromone). None means tau_min, so the seed path stands out as much as possible. Setting it to tau_max removes the contrast: ACO then starts as if unseeded, and the seed only serves as the fallback answer.
         record_trace: Forwarded to ACO.
         aco_kwargs: Any other aco.solve parameter (alpha, beta, rho, num_ants, tau_min, tau_max, ...).
 
     Raises:
-        ValueError: If seed_weight is not a finite number >= 1, if ACO rejects a parameter, or if a component is switched on while the same ACO slot is also given in aco_kwargs.
+        ValueError: If seed_weight is not a finite number >= 1, if polish_rounds is negative, if ACO rejects a parameter, or if a component is switched on while the same ACO slot is also given in aco_kwargs.
     """
     t0 = perf_counter()
     if not math.isfinite(seed_weight) or seed_weight < 1.0:
         raise ValueError(f"seed_weight must be a finite number >= 1, got {seed_weight}")
+    if polish_rounds < 0:
+        raise ValueError(f"polish_rounds must be >= 0, got {polish_rounds}")
     if use_wall_aware_hint and "hint_fn" in aco_kwargs:
         raise ValueError("hint_fn conflicts with use_wall_aware_hint=True; pass one or the other")
     if use_pheromone_seeding and "initial_pheromone" in aco_kwargs:
@@ -293,8 +311,11 @@ def solve(
         prep_nodes += found.nodes_expanded
         if found.success:
             seed_path = found.path
+            if repair is not None:
+                limit = (budget if budget is not None else Budget()).max_time
+                seed_path = _polish_path(seed_path, repair, polish_rounds, None if limit is None else t0 + limit)
             tau_min = aco_kwargs.get("tau_min", DEFAULT_TAU_MIN)
             tau_max = aco_kwargs.get("tau_max", DEFAULT_TAU_MAX)
-            aco_kwargs["initial_pheromone"] = seed_pheromone(grid, seed_path, tau_min, tau_max)
+            aco_kwargs["initial_pheromone"] = seed_pheromone(grid, seed_path, tau_min, tau_max, seed_baseline)
 
     return _run_aco_after_prep(grid, start, goal, seed, budget, t0, prep_nodes, repair, record_trace, aco_kwargs, seed_path)

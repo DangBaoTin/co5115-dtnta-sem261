@@ -17,6 +17,7 @@ from src.algorithms.hybrid_aco_astar import (
     DEFAULT_TAU_MIN,
     AStarRepair,
     _grid_path_length,
+    _polish_path,
     _remaining_budget,
     _remove_cycles,
     _run_aco_after_prep,
@@ -643,6 +644,27 @@ class TestSolvePheromoneSeeding(unittest.TestCase):
         tau = spy.call_args.kwargs["initial_pheromone"]
         self.assertEqual((float(tau.min()), float(tau.max())), (0.05, 2.0))
 
+    def test_seed_baseline_sets_the_level_of_the_other_edges(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        with mock.patch("src.algorithms.hybrid_aco_astar.aco_solve", wraps=aco.solve) as spy:
+            hybrid_solve(grid, (0, 0), (4, 0), 0, Budget(max_evals=10, max_time=None), **self.ONLY_SEEDING, seed_baseline=0.2)
+        self.assertEqual(float(spy.call_args.kwargs["initial_pheromone"].min()), 0.2)
+
+    def test_baseline_at_tau_max_means_aco_starts_unseeded(self) -> None:
+        # No contrast: the tensor equals ACO's own default start, so the seed only serves as the fallback answer.
+        grid = Grid.from_strings(["." * 8] * 6)
+        with mock.patch("src.algorithms.hybrid_aco_astar.aco_solve", wraps=aco.solve) as spy:
+            result = hybrid_solve(grid, (0, 0), (7, 5), 4, Budget(max_evals=30, max_time=None), **self.ONLY_SEEDING, seed_baseline=DEFAULT_TAU_MAX)
+        tau = spy.call_args.kwargs["initial_pheromone"]
+        np.testing.assert_array_equal(tau, np.full(tau.shape, DEFAULT_TAU_MAX))
+        self.assertTrue(result.success)
+
+    def test_invalid_seed_baseline_raises(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        for baseline in (0.0, 5.0):
+            with self.subTest(baseline=baseline), self.assertRaises(ValueError):
+                hybrid_solve(grid, (0, 0), (4, 0), **self.ONLY_SEEDING, seed_baseline=baseline)
+
     def test_result_is_between_optimal_and_seed_weight_times_optimal(self) -> None:
         rng = random.Random(5)
         grid = random_grid(rng, 16, 12, 0.25)
@@ -854,3 +876,92 @@ class TestSolveAllCombinations(unittest.TestCase):
         result = hybrid_solve(self.grid, start, goal, 0, Budget(max_evals=None, max_time=0.3))
         self.assertLess(perf_counter() - began, 0.3 + 0.2)
         self.assertTrue(result.success)
+
+
+class TestPolishPath(unittest.TestCase):
+    def test_kinks_are_removed_and_the_path_stays_valid(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        repair = AStarRepair(grid, seed=0, attempts=3, max_span=10)
+        path = _polish_path(DETOUR_PATH, repair, 20, None)
+        self.assertEqual((path[0], path[-1]), (DETOUR_PATH[0], DETOUR_PATH[-1]))
+        assert_valid_grid_path(self, grid, path)
+        self.assertLess(_grid_path_length(path), _grid_path_length(DETOUR_PATH))
+
+    def test_zero_rounds_or_a_passed_deadline_do_nothing(self) -> None:
+        grid = Grid.from_strings(OPEN_GRID)
+        repair = AStarRepair(grid, seed=0)
+        self.assertIs(_polish_path(DETOUR_PATH, repair, 0, None), DETOUR_PATH)
+        self.assertIs(_polish_path(DETOUR_PATH, repair, 50, perf_counter() - 1.0), DETOUR_PATH)
+        self.assertEqual(repair.nodes_expanded, 0)
+
+    def test_more_rounds_never_make_the_path_longer(self) -> None:
+        rng = random.Random(2)
+        grid = random_grid(rng, 14, 14, 0.2)
+        free = free_cells(grid)
+        for trial in range(30):
+            walk = random_walk(rng, grid, free)
+            before = _grid_path_length(walk)
+            path = _polish_path(walk, AStarRepair(grid, seed=trial, max_span=8), 10, None)
+            with self.subTest(trial=trial):
+                self.assertLessEqual(_grid_path_length(path), before + 1e-9)
+                assert_valid_grid_path(self, grid, path)
+
+
+class TestSolveSeedPolishing(unittest.TestCase):
+    """The seed path is polished with the repair before it becomes the starting pheromone."""
+
+    SEEDING_AND_REPAIR = {"use_wall_aware_hint": False, "use_pheromone_seeding": True, "use_astar_repair": True}
+    SEED_WEIGHT = 6.0
+
+    def setUp(self) -> None:
+        # Find a start and goal where the greedy seed (large weight) has detours that polishing can remove.
+        rng = random.Random(4)
+        self.grid = random_grid(rng, 16, 16, 0.25)
+        free = free_cells(self.grid)
+        for _ in range(200):
+            self.start, self.goal = rng.sample(free, 2)
+            raw = astar.solve(self.grid, self.start, self.goal, w=self.SEED_WEIGHT)
+            if raw.success and _grid_path_length(_polish_path(raw.path, AStarRepair(self.grid, seed=3), 100, None)) < raw.length - 1e-9:
+                return
+        self.fail("no start and goal with an improvable seed path")
+
+    def pheromone_given_to_aco(self, **kwargs: object) -> np.ndarray:
+        with mock.patch("src.algorithms.hybrid_aco_astar.aco_solve", wraps=aco.solve) as spy:
+            hybrid_solve(self.grid, self.start, self.goal, 3, Budget(max_evals=5, max_time=None), seed_weight=self.SEED_WEIGHT, **kwargs)
+        return spy.call_args.kwargs["initial_pheromone"]
+
+    def test_pheromone_follows_the_polished_seed(self) -> None:
+        raw = astar.solve(self.grid, self.start, self.goal, w=self.SEED_WEIGHT).path
+        polished = _polish_path(raw, AStarRepair(self.grid, seed=3), 100, None)
+        self.assertLess(_grid_path_length(polished), _grid_path_length(raw))
+        tau = self.pheromone_given_to_aco(**self.SEEDING_AND_REPAIR, repair_max_span=30)
+        np.testing.assert_array_equal(tau, seed_pheromone(self.grid, polished))
+
+    def test_zero_polish_rounds_keep_the_raw_seed(self) -> None:
+        raw = astar.solve(self.grid, self.start, self.goal, w=self.SEED_WEIGHT).path
+        tau = self.pheromone_given_to_aco(**self.SEEDING_AND_REPAIR, polish_rounds=0)
+        np.testing.assert_array_equal(tau, seed_pheromone(self.grid, raw))
+
+    def test_without_repair_the_seed_is_not_polished(self) -> None:
+        raw = astar.solve(self.grid, self.start, self.goal, w=self.SEED_WEIGHT).path
+        tau = self.pheromone_given_to_aco(**{**self.SEEDING_AND_REPAIR, "use_astar_repair": False})
+        np.testing.assert_array_equal(tau, seed_pheromone(self.grid, raw))
+
+    def test_polishing_work_is_counted_and_the_result_is_no_longer_than_the_polished_seed(self) -> None:
+        raw = astar.solve(self.grid, self.start, self.goal, w=self.SEED_WEIGHT)
+        polished = _polish_path(raw.path, AStarRepair(self.grid, seed=3), 100, None)
+        result = hybrid_solve(self.grid, self.start, self.goal, 3, Budget(max_evals=5, max_time=None), seed_weight=self.SEED_WEIGHT, repair_max_span=30, **self.SEEDING_AND_REPAIR)
+        self.assertGreater(result.nodes_expanded, raw.nodes_expanded)
+        self.assertLessEqual(result.length, _grid_path_length(polished) + 1e-9)
+
+    def test_negative_polish_rounds_raise(self) -> None:
+        with self.assertRaises(ValueError):
+            hybrid_solve(self.grid, self.start, self.goal, **self.SEEDING_AND_REPAIR, polish_rounds=-1)
+
+    def test_polished_seed_is_returned_when_time_is_already_used_up(self) -> None:
+        # The repair's work during preparation must still show up when ACO never starts.
+        grid = Grid.from_strings(OPEN_GRID)
+        repair = AStarRepair(grid, seed=0)
+        repair.nodes_expanded = 5
+        result = _run_aco_after_prep(grid, (0, 0), (4, 0), 0, Budget(max_time=1.0), perf_counter() - 10.0, 7, repair, False, {}, STRAIGHT_PATH)
+        self.assertEqual(result.nodes_expanded, 12)
