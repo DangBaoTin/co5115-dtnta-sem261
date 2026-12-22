@@ -1,2 +1,43 @@
 \section{Introduction}
 % TODO (Team Leader): Background, motivation, and summary of the two algorithm families.
+
+\subsection{Heuristic Search Approaches}
+
+Heuristic search solves pathfinding systematically by modeling the environment as
+a weighted graph and prioritizing state expansions with an evaluation function
+that combines exact search progress and domain-specific guidance.
+The canonical method in this family is \textbf{A*}~\cite{hart1968formal}, which
+ranks candidate cells by \(f(n) = g(n) + h(n)\), where \(g(n)\) is the cost of
+the best path discovered from the start \(s\) to cell \(n\), and \(h(n)\) is a
+heuristic estimate of the remaining distance to the goal \(g\).
+When \(h\) is \emph{admissible} (never overestimates the true remaining cost),
+A* is guaranteed to be both complete and optimal; when \(h\) is additionally
+\emph{consistent} (satisfies the triangle inequality across neighboring edges),
+every cell is expanded at most once.
+Several principled extensions build directly on A*'s machinery to trade off
+speed, memory, and path geometry: \textbf{Weighted A*}~\cite{pohl1970heuristic}
+scales the heuristic by a factor \(w > 1\) to focus search aggressively toward
+the goal while maintaining a formal \(w\)-suboptimality bound;
+\textbf{Jump Point Search (JPS)}~\cite{harabor2011online} exploits path symmetry
+on uniform-cost grids to skip redundant open-space expansions without
+sacrificing optimality; and \textbf{Theta*}~\cite{daniel2010theta} augments A*
+with online line-of-sight checks to produce shorter, smoother any-angle paths
+that are no longer constrained to 8-connected grid headings, at the expense of
+worst-case optimality.
+
+Within our critical comparison against metaheuristics, heuristic search serves
+as the exact, deterministic \textbf{reference family}.
+Because 2D shortest-path planning on an 8-connected grid belongs to complexity
+class~\(\mathbf{P}\) and possesses strong geometric structure—tightly captured
+by the octile distance heuristic—A* matches MovingAI benchmark optima reliably
+and provides the ground-truth path length \(L_{A^*}\) used to measure optimality
+gaps~\cite{sturtevant2012benchmarks}.
+At the same time, heuristic search is not universally superior: its practical
+advantage relies on having a discrete graph representation and an informative,
+inexpensive lower-bound heuristic, while its memory consumption grows linearly
+with the explored state space (\(O(|V|)\)).
+In continuous, high-dimensional, or multi-objective planning problems—such as
+3D UAV routing that jointly optimizes distance, altitude, safety, and turn
+smoothness—constructing tight admissible heuristics and tractable grids becomes
+difficult, which is precisely where population-based metaheuristics become
+compelling alternatives.
