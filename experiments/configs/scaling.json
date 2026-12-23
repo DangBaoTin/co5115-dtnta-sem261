@@ -11,10 +11,15 @@
   ],
   "solvers": [
     {"algorithm": "astar", "params": {"w": 1}, "timing_repetitions": 3},
+    {"algorithm": "jps", "timing_repetitions": 3},
     {"algorithm": "theta_star", "timing_repetitions": 3},
-    {"algorithm": "aco", "seeds": [0, 1, 2]},
+    {"algorithm": "aco", "seeds": [0, 1, 2], "params": {
+      "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20
+    }},
     {"algorithm": "hybrid_aco_astar", "seeds": [0, 1, 2], "params": {
-      "use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true
+      "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20,
+      "use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true,
+      "seed_weight": 2.0, "polish_rounds": 100, "repair_max_span": 120, "repair_attempts": 3
     }}
   ]
 }
