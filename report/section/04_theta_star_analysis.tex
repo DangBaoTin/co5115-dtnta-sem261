@@ -7,58 +7,67 @@ Throughout, \(G=(V,E)\) is the 8-connected grid graph without corner cutting,
 the line-of-sight test of Section~\ref{sec:theta}, and
 \(d(a,b)=\lVert a-b\rVert_2\).
 
-\paragraph{Line of sight agrees with the grid.}
-\textbf{Lemma 1.} For adjacent cells \(u\) and \(v\),
+\begin{lemma}[line of sight agrees with the grid]\label{lem:los}
+For adjacent cells \(u\) and \(v\),
 \(\mathrm{LoS}(u,v)\) holds if and only if \(v\in N(u)\).
+\end{lemma}
 
-\emph{Proof.} A cardinal step joins two cell centres along a line through cell
+\begin{proof}
+A cardinal step joins two cell centres along a line through cell
 interiors only; it passes through no grid corner, so \(\mathrm{LoS}\) requires
 exactly that both cells are free, as \(G\) does. A diagonal step from
 \((x,y)\) to \((x\pm1,y\pm1)\) passes through exactly one grid corner, and the
 four cells around it are \(u\), \(v\), and the two cardinal cells. Rule~2
 requires all four to be free, which is the no-corner-cutting condition of
-\(G\). \(\square\)
+\(G\).
+\end{proof}
 
-Lemma~1 is checked by a unit test that compares \(\mathrm{LoS}\) with
+Lemma~\ref{lem:los} is checked by a unit test that compares \(\mathrm{LoS}\) with
 \(N(\cdot)\) for every adjacent pair on 200 seeded random \(8\times 8\) maps.
 If \(\mathrm{LoS}\) were looser than \(G\), Theta* could take shortcuts that
 the movement rule forbids, and the runner would accept them because it uses the
 same test. If it were stricter, valid A* paths would fail validation and the
 invariant below would break.
 
-\paragraph{Invariant.}
-\textbf{Lemma 2.} At every point of the search, every cell \(s\neq s_{start}\)
+\begin{lemma}[invariant]\label{lem:inv}
+At every point of the search, every cell \(s\neq s_{start}\)
 that has a parent satisfies
 (a) \(\mathrm{LoS}(\mathit{parent}(s), s)\),
 (b) \(g(s) = g(\mathit{parent}(s)) + d(\mathit{parent}(s), s)\), and
 (c) \(\mathit{parent}(s)\) is in \(\mathit{CLOSED}\) or equals \(s_{start}\).
+\end{lemma}
 
-\emph{Proof.} Parents and \(g\)-values change only together in
+\begin{proof}
+Parents and \(g\)-values change only together in
 \textsc{UpdateVertex}. Path~2 checks \(\mathrm{LoS}(p,s')\) explicitly; path~1
-links \(s'\) to the adjacent cell \(s\), so (a) follows from Lemma~1. In both
+links \(s'\) to the adjacent cell \(s\), so (a) follows from Lemma~\ref{lem:los}. In both
 cases (b) holds by construction. For (c), path~1 uses \(s\), which has just
 been closed, and path~2 uses \(\mathit{parent}(s)\), which is closed or the
 start by induction. Closed cells are never updated again, so the right-hand
-side of (b) never changes after the link is made. \(\square\)
+side of (b) never changes after the link is made.
+\end{proof}
 
 Following parent pointers from any cell therefore yields a path whose segments
 all have line of sight and whose length is exactly \(g(s)\).
 
-\paragraph{Termination and completeness.}
-\textbf{Theorem 3.} Theta* terminates on every finite grid. It returns a valid
+\begin{theorem}[termination and completeness]\label{thm:term}
+Theta* terminates on every finite grid. It returns a valid
 path of length \(g(s_{goal})\) if and only if \(s_{goal}\) is reachable from
 \(s_{start}\) in \(G\), and reports failure otherwise.
+\end{theorem}
 
-\emph{Proof.} Every cell is closed at most once, and each expansion pushes at
+\begin{proof}
+Every cell is closed at most once, and each expansion pushes at
 most eight heap entries, so the loop runs at most \(9|V|\) times. Suppose
 \(s_{goal}\) is reachable but the search ends with an empty \(\mathit{OPEN}\).
 Every neighbour of a closed cell received a finite \(g\)-value and a heap entry
 (path~1 always offers \(g(s)+c(s,s')\)), so it was eventually closed. Hence the
 closed set contains every cell reachable from \(s_{start}\), including
 \(s_{goal}\), which would have been returned when popped; this is a
-contradiction. Validity and length follow from Lemma~2. If \(s_{goal}\) is
+contradiction. Validity and length follow from Lemma~\ref{lem:inv}. If \(s_{goal}\) is
 unreachable, no path to it exists, and the search ends when \(\mathit{OPEN}\)
-is empty. \(\square\)
+is empty.
+\end{proof}
 
 The set of cells Theta* can reach is the same as for A*: it fails exactly when
 A* fails. Our property tests confirm this on seeded random maps.
@@ -193,7 +202,7 @@ with the map size, as the complexity bound predicts.
   \item \emph{Cell centres instead of corners}, so all solvers share one
         coordinate system and one movement rule.
   \item \emph{Line of sight stricter than the original paper} (Rule~2), so that
-        Lemma~1 holds and every Theta* segment respects no corner cutting.
+        Lemma~\ref{lem:los} holds and every Theta* segment respects no corner cutting.
   \item \emph{Exact integer traversal}, so line of sight never depends on a
         floating-point tolerance, even for segments through grid corners.
   \item \emph{Euclidean heuristic}, the only one of the three that is

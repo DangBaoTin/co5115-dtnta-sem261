@@ -32,6 +32,7 @@
 \usepackage{tabularx}
 \usepackage{booktabs}
 \usepackage{multirow}
+\usepackage{longtable}
 \usepackage{caption}
 \usepackage{subcaption}
 
@@ -101,24 +102,35 @@
 % 2. THEOREM ENVIRONMENTS
 % ==================================================
 
+% One counter, numbered within each section (Lemma 4.1, Theorem 4.2, ...).
+% Statements are in italics; the label and the optional title are in bold.
+% Theorems and proofs are separated by one paragraph gap (the amsthm code uses \topsep).
+\setlength{\topsep}{9pt}
+\setlength{\partopsep}{0pt}
+\makeatletter
 \theoremstyle{plain}
-
+\thm@preskip=9pt \thm@postskip=0pt
 \newtheorem{theorem}{Theorem}[section]
-\newtheorem{property}{Property}[section]
-\newtheorem{proposition}{Proposition}[section]
-\newtheorem{corollary}[proposition]{Corollary}
-\newtheorem{lemma}[proposition]{Lemma}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{property}[theorem]{Property}
 
 \theoremstyle{definition}
-
-\newtheorem{definition}{Definition}[section]
-\newtheorem{assumption}{Assumption}[section]
-\newtheorem{problem}{Problem}[section]
-\newtheorem{example}{Example}[section]
+\thm@preskip=9pt \thm@postskip=0pt
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\newtheorem{problem}[theorem]{Problem}
+\newtheorem{example}[theorem]{Example}
 
 \theoremstyle{remark}
+\thm@preskip=9pt \thm@postskip=0pt
+\newtheorem{remark}[theorem]{Remark}
+\makeatother
 
-\newtheorem{remark}{Remark}[section]
+% A proof is a list, which would add a second paragraph gap.
+\usepackage{etoolbox}
+\AtBeginEnvironment{proof}{\setlength{\parskip}{0pt}}
 
 % ==================================================
 % 3. DOCUMENT SETTINGS
@@ -131,6 +143,7 @@
     \renewcommand{\listtablename}{List of Tables}
     \renewcommand{\refname}{References}
     \renewcommand{\abstractname}{Abstract}
+    \renewcommand{\proofname}{Proof}
 }
 
 \setcounter{secnumdepth}{3}
@@ -146,9 +159,9 @@
 % Section titles: more space above than below, so each title groups with the text
 % that follows it.
 \usepackage{titlesec}
-\titlespacing*{\section}{0pt}{24pt plus 4pt minus 2pt}{2pt}
-\titlespacing*{\subsection}{0pt}{20pt plus 4pt minus 2pt}{0pt}
-\titlespacing*{\subsubsection}{0pt}{16pt plus 3pt minus 2pt}{0pt}
+\titlespacing*{\section}{0pt}{12pt plus 4pt minus 2pt}{2pt}
+\titlespacing*{\subsection}{0pt}{10pt plus 3pt minus 2pt}{0pt}
+\titlespacing*{\subsubsection}{0pt}{8pt plus 2pt minus 2pt}{0pt}
 
 % Run-in \paragraph headings: no extra space above, since \parskip already supplies the gap.
 \makeatletter
@@ -249,3 +262,16 @@
 
 \renewcommand{\headrulewidth}{0.3pt}
 \renewcommand{\footrulewidth}{0.3pt}
+
+% Pseudocode that can break across pages: a caption between two rules, then the lines.
+% Usage: \begin{breakalgorithm}{caption}{label} ... \end{breakalgorithm}
+% \captionof leaves \parskip at 0, so it stays inside a group.
+\newenvironment{breakalgorithm}[2]{%
+    \par\medskip\noindent\hrule\smallskip
+    {\captionof{algorithm}{#1}\label{#2}}%
+    \vspace{-4pt}\hrule\smallskip
+    \begin{algorithmic}[1]%
+}{%
+    \end{algorithmic}%
+    \smallskip\hrule\vspace{\parskip}%
+}
