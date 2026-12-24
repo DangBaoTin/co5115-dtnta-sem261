@@ -26,8 +26,15 @@
   ],
   "solvers": [
     {"algorithm": "astar", "params": {"w": 1}},
+    {"algorithm": "jps", "timing_repetitions": 1},
     {"algorithm": "theta_star"},
-    {"algorithm": "aco", "seeds": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29]},
-    {"algorithm": "hybrid_aco_astar", "seeds": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29], "params": {"use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true}}
+    {"algorithm": "aco", "seeds": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29], "params": {
+      "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20
+    }},
+    {"algorithm": "hybrid_aco_astar", "seeds": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29], "params": {
+      "alpha": 2.0, "beta": 8.0, "rho": 0.05, "num_ants": 20,
+      "use_wall_aware_hint": true, "use_pheromone_seeding": true, "use_astar_repair": true,
+      "seed_weight": 2.0, "polish_rounds": 100, "repair_max_span": 120, "repair_attempts": 3
+    }}
   ]
 }

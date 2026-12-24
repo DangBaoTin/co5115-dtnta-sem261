@@ -68,6 +68,39 @@ def write_demo_inputs(directory):
 
 
 class TestPlots(unittest.TestCase):
+    def test_all_failed_csv_exports_figures_and_blank_quality_metrics(self):
+        rows = [
+            dict(algorithm=algorithm, family="random", map_name="random512-10-1.map",
+                 case_id=0, seed=seed, success=False, valid=False, status=status,
+                 runtime=runtime, length=length, optimal_length=10.0)
+            for algorithm, seed, status, runtime, length in [
+                ("astar", 0, "error", 0.01, None),
+                ("aco", 0, "timeout", 1.0, "inf"),
+                ("aco", 1, "failed", 0.5, "nan"),
+            ]
+        ]
+        with TemporaryDirectory() as temp:
+            directory = Path(temp)
+            results = write_table(directory / "failed.csv", CSV_COLUMNS, rows)
+            outputs = generate_all_plots(results, directory)
+            figures = [path for path in outputs if path.suffix == ".png"]
+            self.assertEqual(len(figures), 5)
+            self.assertTrue(all(path.stat().st_size > 0 for path in figures))
+
+            with (directory / "main_summary.csv").open(newline="", encoding="utf-8") as stream:
+                summary = {row["algorithm"]: row for row in csv.DictReader(stream)}
+            self.assertEqual((summary["aco"]["n_runs"], summary["astar"]["n_runs"]), ("2", "1"))
+            self.assertEqual(float(summary["aco"]["runtime_s_median"]), 0.75)
+            for row in summary.values():
+                self.assertEqual((row["n_valid"], float(row["success_rate"])), ("0", 0.0))
+                self.assertEqual((row["length_median"], row["gap_pct_median"]), ("", ""))
+
+            with (directory / "paired_wilcoxon.csv").open(newline="", encoding="utf-8") as stream:
+                comparison, = csv.DictReader(stream)
+            self.assertEqual(comparison["n_pairs"], "0")
+            self.assertEqual((comparison["pvalue"], comparison["pvalue_holm"]), ("", ""))
+            self.assertEqual(cost_time_rows(read_trials(results)), [])
+
     def test_generates_all_plots_and_recovers_quadratic_slope(self):
         with TemporaryDirectory() as temp:
             directory = Path(temp)

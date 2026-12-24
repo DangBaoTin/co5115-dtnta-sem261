@@ -1,0 +1,111 @@
+\subsection{ACO parameter tuning and $\beta = 0$ ablation}
+\label{sec:p3-aco-tuning}
+
+All ACO hyperparameters were tuned strictly on the five \emph{tuning} maps
+(\code{random512-10-0}, \code{random512-20-0}, \code{random512-30-0},
+\code{8room\_000}, and \code{32room\_000}) so that no tuning decisions leak
+into the held-out report set. We used a one-factor-at-a-time (OFAT) sweep
+around the baseline $(\alpha=1.0, \beta=2.0, \rho=0.1, m=20)$ with budget
+$E_{\max}=2{,}000$ ant walks and $T_{\max}=2.0\,\text{s}$ across four distance
+groups: \code{short} (case~30, $L^{*} \approx 13$--$15$), \code{near}
+(case~100, $L^{*} \approx 41$--$43$), \code{medium} (case~500,
+$L^{*} \approx 200$), and \code{long} (case~1000, $L^{*} \approx 400$), over
+5 seeds per configuration (\code{experiments/configs/aco\_tuning.json},
+1{,}220 total runs, 0 invalid paths).
+
+Across all tested configurations, plain ACO achieved 100\% success and 0.00\%
+median gap on \code{short}, but 0\% success on \code{medium} and
+\code{long} (where A* finds the optimal path in 0.01--0.04\,s). At distance
+$d \approx 200$, the wall-unaware hint $\eta(j, g) = 1/(d + 0.1)$ differs by
+only $\sim 1\%$ between stepping toward versus away from the goal, causing ants
+to wander into tabu dead-ends before crossing the map. Sensitivity is therefore
+most informative in the \code{near} transition regime
+(Table~\ref{tab:aco-tuning} and Figure~\ref{fig:aco-sensitivity}).
+
+\begin{table}[H]
+  \centering
+  \caption{OFAT ACO hyperparameter sensitivity on the five MovingAI tuning maps (\code{near} group, $n = 25$ runs per ACO configuration, budget $2{,}000$ evals / $2.0\,\text{s}$).}
+  \label{tab:aco-tuning}
+  \tablefont
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+    \toprule
+    Factor & Configuration & Success (\%) & Median Gap (\%) & IQR Gap (\%) & Median Time (s) \\
+    \midrule
+    Reference & A* ($w = 1$) & 100.0 & 0.00 & 0.00 & 0.00 \\
+    Baseline & $\alpha=1.0, \beta=2.0, \rho=0.1, m=20$ & 72.0 & 19.06 & 12.33 & 0.24 \\
+    \midrule
+    $\beta$ & $\beta = 0.0$ (no heuristic) & 36.0 & 33.11 & 15.94 & 0.23 \\
+            & $\beta = 1.0$ & 56.0 & 17.74 & 9.15 & 0.22 \\
+            & $\beta = 4.0$ & 84.0 & 7.68 & 9.69 & 0.23 \\
+            & $\mathbf{\beta = 8.0}$ & \textbf{96.0} & \textbf{4.52} & 10.74 & 0.23 \\
+    \midrule
+    $\alpha$ & $\alpha = 0.5$ & 72.0 & 28.68 & 22.80 & 0.22 \\
+             & $\mathbf{\alpha = 2.0}$ & 72.0 & \textbf{10.64} & 12.79 & 0.24 \\
+    \midrule
+    $\rho$ & $\mathbf{\rho = 0.05}$ & 72.0 & \textbf{16.84} & 12.43 & 0.20 \\
+           & $\rho = 0.20$ & 72.0 & 22.39 & 14.67 & 0.21 \\
+           & $\rho = 0.50$ & 72.0 & 27.01 & 23.69 & 0.20 \\
+    \midrule
+    $m$ & $m = 10$ (200 iterations) & 72.0 & 16.50 & 13.24 & 0.30 \\
+        & $m = 40$ (50 iterations) & 72.0 & 22.45 & 13.83 & 0.15 \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{aco_sensitivity_near.png}
+  \caption{ACO parameter sensitivity on the MovingAI tuning set (\code{near} group): median optimality gap (with IQR error bars) and success rate as each of $\alpha$, $\beta$, $\rho$, and $m$ is varied around the baseline.}
+  \label{fig:aco-sensitivity}
+\end{figure}
+
+Three trends stand out: (i)~the heuristic exponent $\beta$ is the dominant
+parameter, raising \code{near} success from 36.0\% ($\beta=0$) to 96.0\%
+($\beta=8$) while reducing median gap from 33.11\% to 4.52\%;
+(ii)~stronger pheromone exploitation ($\alpha=2.0$) and slower evaporation
+($\rho=0.05$) further sharpen path quality; and (iii)~smaller colony size
+($m=10$) improves gap via more pheromone updates per budget but increases
+runtime (0.30\,s vs.\ 0.15\,s for $m=40$) due to more $O(|V|)$ evaporation
+sweeps, directly confirming Section~\ref{sec:aco-analysis}. Based on these
+tuning results, we select $(\alpha=2.0, \beta=8.0, \rho=0.05, m=20)$ as the
+fixed configuration used by both ant solvers in the main comparison.
+
+\paragraph{30-seed $\beta = 0$ ablation.}
+Mirroring Dorigo and Gambardella's heuristic ablation \cite{dorigo1997ant}, we
+compared the tuned configuration ($\beta = 8.0$) against no-heuristic ACO
+($\beta = 0.0$) over 30 fixed seeds (\code{0..29}) on the tuning set
+(\code{experiments/configs/aco\_ablation\_beta0.json}). As shown in
+Table~\ref{tab:aco-ablation} and Figure~\ref{fig:aco-ablation}, removing the
+heuristic hint drops \code{near} success rate from 96.33\% to 38.67\% and
+increases median gap nearly tenfold from 1.37\% to 13.44\%. A two-sided paired
+Wilcoxon signed-rank test over the 115 jointly solved \code{near} pairs
+confirms a highly significant difference ($W = 0.0$, $p = 1.91 \times 10^{-20}$);
+even on \code{short} cases where both achieve 100\% success, tuned ACO has
+significantly tighter tail gaps ($W = 0.0$, $p = 4.60 \times 10^{-5}$).
+Meanwhile, 0\% success on \code{medium} for both variants motivates replacing
+the wall-unaware hint with A* guidance in our Hybrid ACO--A* extension.
+
+\begin{table}[H]
+  \centering
+  \caption{30-seed $\beta = 0$ ablation on the MovingAI tuning set ($\alpha = 2.0, \rho = 0.05, m = 20$, budget $2{,}000$ evals / $2.0\,\text{s}$).}
+  \label{tab:aco-ablation}
+  \tablefont
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+    \toprule
+    Group & Runs & \multicolumn{2}{c}{Success (\%)} & \multicolumn{2}{c}{Median Gap (\%)} & Paired $n$ & Wilcoxon $W$ & $p$-value \\
+          & / cfg & $\beta=8$ & $\beta=0$ & $\beta=8$ & $\beta=0$ & & & \\
+    \midrule
+    \code{short}  & 150 & 100.00 & 100.00 & 0.00 & 0.00  & 150 & 0.0 & $4.60 \times 10^{-5}$ \\
+    \code{near}   & 300 & \textbf{96.33} & 38.67  & \textbf{1.37} & 13.44 & 115 & 0.0 & $1.91 \times 10^{-20}$ \\
+    \code{medium} & 150 & 0.00   & 0.00   & ---  & ---   & 0   & --- & --- \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{aco_ablation_beta0.png}
+  \caption{30-seed $\beta = 0$ ablation on the tuning set: success rate by distance group (left) and optimality gap distribution on \code{near} cases (right).}
+  \label{fig:aco-ablation}
+\end{figure}

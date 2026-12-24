@@ -21,6 +21,7 @@ class TestStats(unittest.TestCase):
     def test_distribution_excludes_nonfinite_values(self):
         result = summarize_distribution([4, 1, 3, 2, math.inf, math.nan])
         self.assertEqual((result["n"], result["median"], result["q1"], result["q3"]), (4, 2.5, 1.75, 3.25))
+        self.assertEqual((result["mean"], result["iqr"]), (2.5, 1.5))
         self.assertAlmostEqual(result["ci95_high"] + result["ci95_low"], 5.0)
         self.assertIsNone(summarize_distribution([2.0])["ci95_low"])
         self.assertIsNone(summarize_distribution([])["mean"])
@@ -76,12 +77,36 @@ class TestStats(unittest.TestCase):
             self.assertEqual((aco["runtime_s_n"], aco["gap_pct_n"], aco["gap_pct_median"]), (6, 2, 30))
             self.assertEqual((aco["peak_memory_bytes_n"], aco["peak_memory_bytes_median"]), (1, 2048))
             self.assertEqual((theta["n_valid"], theta["gap_pct_median"]), (1, -20))
+            theta_case = next(row for row in cases if row["algorithm"] == "theta_star" and row["case_id"] == 0)
+            self.assertEqual((theta_case["baseline_length"], theta_case["gap_pct_median"]), (10, -20))
             same_cell = next(row for row in cases if row["algorithm"] == "aco" and row["case_id"] == 1)
             missing_baseline = next(row for row in cases if row["algorithm"] == "aco" and row["case_id"] == 2)
             self.assertIsNone(same_cell["gap_pct_median"])
             self.assertIsNone(missing_baseline["gap_pct_median"])
             paired = next(row for row in tests if (row["algorithm_a"], row["algorithm_b"]) == ("aco", "astar"))
             self.assertEqual((paired["n_pairs"], paired["n_nonzero"]), (2, 1))
+
+    def test_wilcoxon_matches_map_and_case_after_aggregating_seeds(self):
+        # Both maps reuse ID 0. Only map A, case 1 has valid observations on both sides.
+        samples = [
+            ("aco", "a.map", 0, 0, 100),
+            ("aco", "a.map", 1, 0, 12),
+            ("aco", "a.map", 1, 1, 16),
+            ("astar", "b.map", 0, 0, 45),
+            ("astar", "a.map", 1, 0, 10),
+            ("astar", "a.map", 0, 0, None),
+        ]
+        rows = [
+            dict(algorithm=algorithm, family="random", map_name=name, case_id=case_id,
+                 seed=seed, success=length is not None, valid=length is not None, length=length)
+            for algorithm, name, case_id, seed, length in samples
+        ]
+        with TemporaryDirectory() as temp:
+            path = write_table(Path(temp) / "partial.csv", CSV_COLUMNS, rows)
+            _, _, comparisons = build_tables(read_trials(path))
+        paired, = comparisons
+        self.assertEqual((paired["n_cases_a"], paired["n_cases_b"], paired["n_pairs"]), (2, 2, 1))
+        self.assertEqual(paired["median_difference"], 4.0)
 
     def test_mixed_code_revisions_require_explicit_selection(self):
         with TemporaryDirectory() as temp:

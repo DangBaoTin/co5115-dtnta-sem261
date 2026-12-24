@@ -24,14 +24,53 @@ class TestMovingAI(unittest.TestCase):
         self.assertEqual((grid.width, grid.height), (3, 2))
         self.assertEqual([[grid.is_free((x, y)) for x in range(3)] for y in range(2)],
                          [[True, False, True], [False, False, True]])
+        scen = self.write("tiny.map.scen", "version 1\n0 maps/tiny.map 3 2 2 0 2 1 1.0\n")
+        case, = load_scen(scen)
+        self.assertEqual((case.start, case.goal), ((2, 0), (2, 1)))
+        validate_scenario(path, grid, case)
+
+    def test_scenario_matches_loaded_map_and_walkable_endpoints(self):
+        path = self.write("tiny.map", "type octile\nheight 2\nwidth 3\nmap\n...\n.@.\n")
+        grid = load_map(path)
+        for row, reason in [
+            ("other.map 3 2 0 0 2 0", "does not match"),
+            ("tiny.map 4 2 0 0 2 0", "does not match"),
+            ("tiny.map 3 4 0 0 2 0", "does not match"),
+            ("tiny.map 3 2 1 1 2 0", "Blocked endpoint"),
+            ("tiny.map 3 2 0 0 1 1", "Blocked endpoint"),
+        ]:
+            with self.subTest(row=row):
+                scen = self.write("tiny.map.scen", f"version 1\n0 {row} 2.0\n")
+                case, = load_scen(scen)
+                with self.assertRaisesRegex(ValueError, reason):
+                    validate_scenario(path, grid, case)
+
+    def test_scenario_rejects_coordinates_outside_each_axis(self):
+        for index, limit in enumerate((3, 2, 3, 2)):
+            for invalid in (-1, limit):
+                coordinates = [0, 0, 2, 1]
+                coordinates[index] = invalid
+                with self.subTest(coordinates=coordinates):
+                    points = " ".join(map(str, coordinates))
+                    path = self.write("bad.map.scen", f"version 1\n0 tiny.map 3 2 {points} 2.0\n")
+                    with self.assertRaisesRegex(ValueError, "start or goal outside 3 x 2 map"):
+                        load_scen(path)
 
     def test_invalid_map(self):
         valid = "type octile\nheight 2\nwidth 2\nmap\n..\n..\n"
         for old, new in [("octile", "wrong"), ("width 2", "height 2"), ("height 2", "height 0"),
-                         ("width 2", "width x"), ("map", "data"), ("height 2", "height 3"),
-                         ("..", "."), ("..", ".W")]:
+                         ("width 2", "width x"), ("map", "data"), ("height 2", "height 3")]:
             with self.subTest(new=new), self.assertRaises(ValueError):
                 load_map(self.write("bad.map", valid.replace(old, new)))
+
+    def test_bad_terrain_rows(self):
+        prefix = "type octile\nheight 2\nwidth 3\nmap\n...\n"
+        for row in ("..", "...."):
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, "bad.map:6: expected width 3"):
+                load_map(self.write("bad.map", prefix + row))
+        for symbol in ("S", "W", "?"):
+            with self.subTest(symbol=symbol), self.assertRaisesRegex(ValueError, "Invalid grid character"):
+                load_map(self.write("bad.map", prefix + f".{symbol}."))
 
     def test_scenarios_in_file_order(self):
         path = self.write("tiny.map.scen", "version 1\n2\ttiny.map\t4\t3\t3\t1\t2\t2\t1.41421356\n"

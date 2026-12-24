@@ -1,173 +1,305 @@
+\clearpage
 \section{Experiments}
-\subsection{Benchmarks and protocol}
+\label{sec:experiments}
 
-The main benchmark uses nine MovingAI Random maps and twelve Rooms maps
-\cite{sturtevant2012benchmarks}.
-Each map contributes six fixed cases, with two cases each from the short,
-medium, and long distance groups. Every solver uses the same map and case IDs.
-ACO and Hybrid ACO--A* use seeds 0 through 29 on each case. Deterministic
-solvers contribute one quality observation per case. Further repetitions
-contribute runtime samples. The separate tuning maps are used to choose
-parameters before collecting the main results.
+\subsection{Benchmark and protocol}
 
-The runner validates endpoints, movement, and path length for every reported
-solution. Grid solvers must follow adjacent grid edges under the no-corner-cutting
-rule. Theta* may use longer segments when line of sight permits them. Unweighted
-A* path lengths must agree with MovingAI within absolute tolerance
-\(10^{-6}\) or relative tolerance \(10^{-9}\).
-Timing covers the full solver call, including hybrid preprocessing.
-The experiment configuration records the evaluation and wall-clock budgets.
+Problem~\ref{prob:grid-shortest-path} gives us an exact reference for every
+grid query. We measure how often each solver returns a valid path, its
+length and the time spent finding and improving it. The main comparison
+covers 126 start--goal pairs on 21 MovingAI grids of \(512\times512\)
+cells~\cite{sturtevant2012benchmarks}.
 
-\subsection{Metrics and statistical analysis}
+\begin{table}[H]
+  \centering
+  \caption{Benchmark split. Each map contributes six fixed scenarios. Only the
+  first two rows enter the main comparison.}
+  \label{tab:p5-design}
+  \tablefont
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+    \toprule
+    Set & Map selection & Maps & Cases & Calls \\
+    \midrule
+    Random & 10, 20, 30\% walls, suffixes \texttt{-1} to \texttt{-3} & 9 & 54 & 3,402 \\
+    Rooms & Sides 8, 16, 32, 64, indices 001--003 & 12 & 72 & 4,536 \\
+    \midrule
+    Tuning & Random index 0, Rooms 8 and 32 index 000 & 5 & 30 & 390 \\
+    Checks & Across the Cape, arena, den201d, den009d & 4 & 24 & 312 \\
+    Scaling & Berlin 0 at sides 256, 512 and 1024 & 3 & 18 & 270 \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
 
-We report the number of primary attempts and valid solutions by algorithm,
-configuration, and map family. The success rate uses all primary attempts,
-including timeouts and failures. Path length and gap summaries use validated
-solutions with the required reference data. We report the median and
-interquartile range along with the number of observations for each metric.
-Search work is reported as expanded nodes or ant-walk evaluations, as applicable.
+\paragraph{Paired cases.}
+On every main map we take zero-based scenario rows 30--31, 500--501 and
+1000--1001. These belong to distance buckets 3, 50 and 100, giving 42 short,
+42 medium and 42 long cases. A*, JPS and Theta* run once per case.
+ACO and Hybrid ACO--A* each use seeds 0--29 on the same cases. This gives
+\(126(3+2\times30)=7{,}938\) primary attempts. The tuning and check runs
+use seeds 0--4 per stochastic solver and remain separate. Across all five
+sets we recorded 8,910 timing calls.
 
-For a validated path of length \(L\) and a matched 8-connected A* length
-\(L_{A^*}>0\), the gap is
+\paragraph{Fixed settings.}
+We use unweighted A* with the octile heuristic. Both ant solvers use 20 ants,
+\(\alpha=2\), \(\beta=8\) and \(\rho=0.05\), fixed before the comparison.
+Hybrid computes distances by reverse Dijkstra, seeds pheromone from a weighted
+A* path (\(w=2\)) and applies A* repair. It allows 100 rounds of initial
+repair, with three attempts per round on segments of at most 120 steps.
+
+\paragraph{Budget and validation.}
+Each solver has 5\,s. Ant solvers also stop after 10,000 walks. We time the
+whole call with \texttt{perf\_counter}, including Hybrid preparation, excluding
+file loading and validation. A worker has an extra 0.25\,s to return a result.
+We count a valid path returned at the time limit as a success and audit the
+recorded time of its first appearance separately.
+
+We verify both endpoints and recompute \(L(P)\). For grid paths we check
+every edge against Definition~\ref{def:grid-graph}, including both free
+side cells for a diagonal (Figure~\ref{fig:corner-cutting}). For Theta* we
+check line of sight and sum Euclidean segment lengths as in
+Remark~\ref{rem:any-angle}. All 126 A* lengths
+match the scenario reference within absolute tolerance \(10^{-6}\) or
+relative tolerance \(10^{-9}\). The largest absolute error was
+\(7.89\times10^{-8}\).
+
+\clearpage
+\subsection{Success, path length and runtime}
+\label{sec:p5-results}
+
+A* and JPS solved all 126 cases with identical grid costs. JPS was
+faster on 109 cases. Its median time was 8.31\,ms, compared with 43.78\,ms
+for A*. The median of the paired speed ratios \(t_{A^*}/t_{\rm JPS}\)
+was 1.55 on Random and 9.04 on Rooms. Large open rooms give JPS more
+opportunities to skip symmetric expansions~\cite{harabor2011online}.
+JPS expansion counts exclude cells scanned between jump points.
+
+\begin{table}[H]
+  \centering
+  \caption{Main results by family. Length, gap and work are medians over valid
+  paths. Time includes every call and shows the median with the first and third
+  quartiles in brackets. Work counts expanded nodes for the three search
+  solvers and ant walks for ACO and Hybrid.}
+  \label{tab:p5-main}
+  \tablefont
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+    \toprule
+    Solver & Valid / calls & Success & Length & Gap (\%) & Time (ms) & Work \\
+    \midrule
+    \multicolumn{7}{@{}l}{\textit{Random, 54 cases}} \\
+    A*     & 54/54     & 100\%   & 202.30 & 0 & 28.99 [0.29, 102.40] & 4362.5 \\
+    JPS    & 54/54     & 100\%   & 202.30 & 0 & 16.56 [0.30, 51.90]  & 1674 \\
+    Theta* & 54/54     & 100\%   & 194.15 & $-4.45$ & 79.87 [1.01, 266.83] & 4626.5 \\
+    ACO    & 540/1620  & 33.33\% & 14.24  & 0 & 4709 [3976, 5011] & 10000 \\
+    Hybrid & 1616/1620 & 99.75\% & 202.49 & 0 & 5012 [5007, 5017] & 2471.5 \\
+    \midrule
+    \multicolumn{7}{@{}l}{\textit{Rooms, 72 cases}} \\
+    A*     & 72/72     & 100\%   & 201.47 & 0 & 59.89 [0.46, 257.01] & 7125 \\
+    JPS    & 72/72     & 100\%   & 201.47 & 0 & 5.99 [0.73, 16.58] & 33.5 \\
+    Theta* & 70/72     & 97.22\% & 192.06 & $-4.75$ & 330.07 [1.27, 1076.39] & 6287.5 \\
+    ACO    & 719/2160  & 33.29\% & 13.83  & 0 & 5007 [4531, 5011] & 10000 \\
+    Hybrid & 2158/2160 & 99.91\% & 201.51 & 0 & 5013 [5008, 5018] & 1320 \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{p5/outcomes.pdf}
+  \caption{Left, the distribution of median valid lengths per case, with boxes
+  spanning the middle 50\%. Right, the share of all attempts with a recorded
+  path by time \(t\) and a valid final result. Time is logarithmic.}
+  \label{fig:p5-outcomes}
+\end{figure}
+
+ACO's low median length reflects which cases it solved. It succeeded on
+1,259 of 1,260 short attempts and on none of the 2,520 longer attempts.
+Its 1,980 timeouts and 541 failures at the walk limit reduce its overall
+success rate to 33.31\%. Hybrid solved every medium and long attempt and
+timed out six times on short cases, giving 3,774/3,780 successes (99.84\%).
+
+\clearpage
+\subsection{Path quality on matched cases}
+
+For a valid path of length \(L\), we use the matched grid optimum \(L^*=L_{A^*}\).
 \[
-  100\,\frac{L-L_{A^*}}{L_{A^*}}.
+    \mathrm{gap}\,(\%) = 100\,\frac{L-L^*}{L^*},\qquad L^*>0 .
 \]
-For a same-cell case, the path length must be zero and the percentage is
-omitted. Theta* can have a negative gap because its movement model permits
-any-angle segments.
+For \(s=g\) we require zero length and omit the percentage. On
+\texttt{random512-10-2}, case 31, A* and JPS need \(7+5\sqrt{2}\) units.
+Theta* connects the endpoints directly in \(\sqrt{12^2+5^2}=13\) units
+(\(-7.61\%\)). Table~\ref{tab:p2-gap} instead uses the any-angle optimum.
 
-Within each map family, we reduce multiple valid seeds for a solver and case
-to the median path length. We pair cases with valid observations from both
-solvers and use a two-sided Wilcoxon signed-rank test. Each result includes
-the number of valid pairs, the number of nonzero differences, and the
-Holm-adjusted p-value within that family. The paired quality comparison is
-interpreted together with success rates.
-
-\subsection{Scaling, profiling, and reproduction}
-
-The scaling run uses the 256-, 512-, and 1024-cell versions of Berlin.
-For each algorithm and size, we first find the median successful runtime per
-case and then take the median across cases. We fit a line to the logarithms of
-side length and runtime. The slope is an empirical exponent over these map
-sizes. For comparison with the algorithm analysis, a square map of side
-\(s\) contains \(s^2\) cells and its 8-connected grid has \(O(s^2)\) edges.
-The scaling table includes the number of successfully timed cases at each size.
-
-We collect cProfile data in separate runs. The hotspot table gives each
-function's call count, time in the function body, and cumulative time with
-callees. Python allocation peaks are measured separately with
-\texttt{tracemalloc}. Each benchmark CSV is accompanied by the configuration,
-code and input fingerprints, hardware and software versions, and measurement
-method. This metadata records the CPU model, installed RAM, operating system,
-Python version, and relevant package versions.
-
-% Add the measured tables, figures, hardware snapshot, and hotspot discussion
-% here after the main benchmark has produced validated solver results.
-
-\subsection{ACO parameter tuning and $\beta = 0$ ablation}
-
-All ACO hyperparameters were tuned strictly on the five \emph{tuning} maps
-(\texttt{random512-10-0}, \texttt{random512-20-0}, \texttt{random512-30-0},
-\texttt{8room\_000}, and \texttt{32room\_000}) so that no tuning decisions leak
-into the held-out report set. We used a one-factor-at-a-time (OFAT) sweep
-around the baseline $(\alpha=1.0, \beta=2.0, \rho=0.1, m=20)$ with budget
-$E_{\max}=2{,}000$ ant walks and $T_{\max}=2.0\,\text{s}$ across four distance
-groups: \texttt{short} (case~30, $L^{*} \approx 13$--$15$), \texttt{near}
-(case~100, $L^{*} \approx 41$--$43$), \texttt{medium} (case~500,
-$L^{*} \approx 200$), and \texttt{long} (case~1000, $L^{*} \approx 400$), over
-5 seeds per configuration (\texttt{experiments/configs/aco\_tuning.json},
-1{,}220 total runs, 0 invalid paths).
-
-Across all tested configurations, plain ACO achieved 100\% success and 0.00\%
-median gap on \texttt{short}, but 0\% success on \texttt{medium} and
-\texttt{long} (where A* finds the optimal path in 0.01--0.04\,s). At distance
-$d \approx 200$, the wall-unaware hint $\eta(j, g) = 1/(d + 0.1)$ differs by
-only $\sim 1\%$ between stepping toward versus away from the goal, causing ants
-to wander into tabu dead-ends before crossing the map. Sensitivity is therefore
-most informative in the \texttt{near} transition regime
-(Table~\ref{tab:aco-tuning} and Figure~\ref{fig:aco-sensitivity}).
-
-\begin{table}[htbp]
+\begin{figure}[H]
   \centering
-  \caption{OFAT ACO hyperparameter sensitivity on the five MovingAI tuning maps (\texttt{near} group, $n = 25$ runs per ACO configuration, budget $2{,}000$ evals / $2.0\,\text{s}$).}
-  \label{tab:aco-tuning}
-  \begin{tabular}{llrrrr}
-    \toprule
-    Factor & Configuration & Success (\%) & Median Gap (\%) & IQR Gap (\%) & Median Time (s) \\
-    \midrule
-    Reference & A* ($w = 1$) & 100.0 & 0.00 & 0.00 & 0.00 \\
-    Baseline & $\alpha=1.0, \beta=2.0, \rho=0.1, m=20$ & 72.0 & 19.06 & 12.33 & 0.24 \\
-    \midrule
-    $\beta$ & $\beta = 0.0$ (no heuristic) & 36.0 & 33.11 & 15.94 & 0.23 \\
-            & $\beta = 1.0$ & 56.0 & 17.74 & 9.15 & 0.22 \\
-            & $\beta = 4.0$ & 84.0 & 7.68 & 9.69 & 0.23 \\
-            & $\mathbf{\beta = 8.0}$ & \textbf{96.0} & \textbf{4.52} & 10.74 & 0.23 \\
-    \midrule
-    $\alpha$ & $\alpha = 0.5$ & 72.0 & 28.68 & 22.80 & 0.22 \\
-             & $\mathbf{\alpha = 2.0}$ & 72.0 & \textbf{10.64} & 12.79 & 0.24 \\
-    \midrule
-    $\rho$ & $\mathbf{\rho = 0.05}$ & 72.0 & \textbf{16.84} & 12.43 & 0.20 \\
-           & $\rho = 0.20$ & 72.0 & 22.39 & 14.67 & 0.21 \\
-           & $\rho = 0.50$ & 72.0 & 27.01 & 23.69 & 0.20 \\
-    \midrule
-    $m$ & $m = 10$ (200 iterations) & 72.0 & 16.50 & 13.24 & 0.30 \\
-        & $m = 40$ (50 iterations) & 72.0 & 22.45 & 13.83 & 0.15 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.92\linewidth]{assets/aco_sensitivity_near.png}
-  \caption{ACO parameter sensitivity on the MovingAI tuning set (\texttt{near} group): median optimality gap (with IQR error bars) and success rate as each of $\alpha$, $\beta$, $\rho$, and $m$ is varied around the baseline.}
-  \label{fig:aco-sensitivity}
+  \includegraphics[width=\linewidth]{p5/terrain.pdf}
+  \caption{Each mark represents one case with a valid result. We take the
+  median gap across successful seeds for Hybrid. Black bars mark group
+  medians. The zero line is the A* and JPS reference.}
+  \label{fig:p5-terrain}
 \end{figure}
 
-Three trends stand out: (i)~the heuristic exponent $\beta$ is the dominant
-parameter, raising \texttt{near} success from 36.0\% ($\beta=0$) to 96.0\%
-($\beta=8$) while reducing median gap from 33.11\% to 4.52\%;
-(ii)~stronger pheromone exploitation ($\alpha=2.0$) and slower evaporation
-($\rho=0.05$) further sharpen path quality; and (iii)~smaller colony size
-($m=10$) improves gap via more pheromone updates per budget but increases
-runtime (0.30\,s vs.\ 0.15\,s for $m=40$) due to more $O(|V|)$ evaporation
-sweeps, directly confirming our complexity analysis. Based on these tuning
-results, we select $(\alpha=2.0, \beta=8.0, \rho=0.05, m=20)$ as our tuned
-plain ACO configuration.
+Theta* shortened 120 paths and tied A* on four, with a median gap of
+\(-4.65\%\). Both timeouts occurred on long cases (ID 1001 on
+\texttt{32room\_003} and \texttt{64room\_002}).
+Median savings fell from 5.35\% to 3.80\% as Random wall density rose
+from 10\% to 30\%. We found no monotone trend across room sizes.
 
-\paragraph{30-seed $\beta = 0$ ablation.}
-Mirroring Dorigo and Gambardella's heuristic ablation \cite{dorigo1997ant}, we
-compared the tuned configuration ($\beta = 8.0$) against no-heuristic ACO
-($\beta = 0.0$) over 30 fixed seeds (\texttt{0..29}) on the tuning set
-(\texttt{experiments/configs/aco\_ablation\_beta0.json}). As shown in
-Table~\ref{tab:aco-ablation} and Figure~\ref{fig:aco-ablation}, removing the
-heuristic hint drops \texttt{near} success rate from 96.33\% to 38.67\% and
-increases median gap nearly tenfold from 1.37\% to 13.44\%. A two-sided paired
-Wilcoxon signed-rank test over the 115 jointly solved \texttt{near} pairs
-confirms a highly significant difference ($W = 0.0$, $p = 1.91 \times 10^{-20}$);
-even on \texttt{short} cases where both achieve 100\% success, tuned ACO has
-significantly tighter tail gaps ($W = 0.0$, $p = 4.60 \times 10^{-5}$).
-Meanwhile, 0\% success on \texttt{medium} for both variants motivates replacing
-the wall-unaware hint with A* guidance in our Hybrid ACO--A* extension.
+\paragraph{Paired inference.}
+We apply two-sided Wilcoxon signed-rank tests to case medians,
+rounding differences to six decimals and discarding zeros. We apply Holm
+correction to ten comparisons per family. Cases on a map may be correlated,
+so the tests are exploratory.
 
-\begin{table}[htbp]
+\begin{table}[H]
   \centering
-  \caption{30-seed $\beta = 0$ ablation on the MovingAI tuning set ($\alpha = 2.0, \rho = 0.05, m = 20$, budget $2{,}000$ evals / $2.0\,\text{s}$).}
-  \label{tab:aco-ablation}
-  \begin{tabular}{lrrrrrrrr}
+  \caption{Selected comparisons. \(n\) counts cases solved by both methods,
+  \(k\) counts nonzero differences and \(p_H\) is the adjusted value.
+  A dash denotes all ties.}
+  \label{tab:p5-pairs}
+  \tablefont
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrcrrc@{}}
     \toprule
-    Group & Runs & \multicolumn{2}{c}{Success (\%)} & \multicolumn{2}{c}{Median Gap (\%)} & Paired $n$ & Wilcoxon $W$ & $p$-value \\
-          & / cfg & $\beta=8$ & $\beta=0$ & $\beta=8$ & $\beta=0$ & & & \\
+    & \multicolumn{3}{c}{Random} & \multicolumn{3}{c}{Rooms} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+    Pair & \(n\) & \(k\) & \(p_H\) & \(n\) & \(k\) & \(p_H\) \\
     \midrule
-    \texttt{short}  & 150 & 100.00 & 100.00 & 0.00 & 0.00  & 150 & 0.0 & $4.60 \times 10^{-5}$ \\
-    \texttt{near}   & 300 & \textbf{96.33} & 38.67  & \textbf{1.37} & 13.44 & 115 & 0.0 & $1.91 \times 10^{-20}$ \\
-    \texttt{medium} & 150 & 0.00   & 0.00   & ---  & ---   & 0   & --- & --- \\
+    A* and JPS    & 54 & 0 & --- & 72 & 0 & --- \\
+    A* and Theta* & 54 & 54 & \(1.63\times10^{-9}\) & 70 & 66 & \(1.64\times10^{-11}\) \\
+    A* and Hybrid & 54 & 12 & 0.0132 & 72 & 11 & 0.0201 \\
+    ACO and Hybrid & 18 & 0 & --- & 24 & 0 & --- \\
     \bottomrule
-  \end{tabular}
+  \end{tabular*}
 \end{table}
 
-\begin{figure}[htbp]
+All 23 nonzero differences favoured A* over Hybrid. The 42 ties between
+ACO and Hybrid cover only short routes.
+
+\clearpage
+\subsection{Time to a solution and scaling}
+
+Median time to a first path was 9.87\,ms for successful ACO calls
+(short cases only) and 1.50\,s for successful Hybrid calls.
+ACO improved 722 of its 1,259 first paths and finished at the grid optimum
+1,258 times. Hybrid records its first path after preparation. That path
+already matched A* in 2,997 of 3,774 successes. Subsequent search improved
+146 paths and brought 79 more to the optimum, leaving 698 longer than A*.
+
+\begin{figure}[H]
   \centering
-  \includegraphics[width=0.92\linewidth]{assets/aco_ablation_beta0.png}
-  \caption{30-seed $\beta = 0$ ablation on the tuning set: success rate by distance group (left) and optimality gap distribution on \texttt{near} cases (right).}
-  \label{fig:aco-ablation}
+  \includegraphics[width=\linewidth]{p5/timing.pdf}
+  \caption{Left, mean best gap among successful calls with a path recorded
+  by time \(t\). The sample changes as paths appear. Right, observed Berlin
+  medians and log--log fits. The two ant solvers overlap near 5\,s.}
+  \label{fig:p5-timing}
 \end{figure}
+
+Hybrid's mean gap rises as longer routes enter the sample. Each run's
+best cost can only decrease or stay constant. All accepted main runs
+recorded their final best path by 5\,s, even when the call returned later.
+
+\paragraph{Berlin.}
+We double the target distance buckets as the map side \(s\) doubles.
+For each of six cases per size, we take the median successful runtime over
+three timing repetitions or seeds 0--2, then the median across solved cases.
+We fit \(\log t=a+b\log s\) by least squares over the three sizes.
+
+\begin{table}[H]
+  \centering
+  \caption{Berlin median runtime in ms with the number of timed cases out of
+  six in parentheses. The exponent \(b\) uses side length in cells.}
+  \label{tab:p5-scaling}
+  \tablefont
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+    \toprule
+    Solver & \(s=256\) & \(s=512\) & \(s=1024\) & \(b\) \\
+    \midrule
+    A*     & 8.82 (6)    & 54.13 (6)   & 159.12 (6)  & 2.086 \\
+    JPS    & 2.58 (6)    & 7.03 (6)    & 29.69 (6)   & 1.762 \\
+    Theta* & 100.14 (6)  & 633.65 (5)  & 401.42 (4)  & 1.002 \\
+    ACO    & 4698.83 (4) & 5014.10 (2) & 5042.05 (2) & 0.051 \\
+    Hybrid & 5008.32 (6) & 5020.26 (6) & 5060.92 (6) & 0.008 \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+With \(N=s^2\), the \(O(N\log N)\) bound in Proposition~\ref{prop:grid-in-p}
+becomes \(O(s^2\log s)\). A* grew roughly with \(N\) and JPS grew more
+slowly on Berlin. Theta* lost both long cases at \(s=1024\), helping explain
+its lower median and slope below the range predicted in
+Section~\ref{sec:theta-analysis}. Three sizes with timeouts cannot establish
+worst-case growth.
+
+\clearpage
+\subsection{Profiling, memory and reproducibility}
+
+\paragraph{Budget effects.}
+The nearly flat ant-solver curves reflect the time limit. On Berlin 1024
+the runner accepted 14 of 18 Hybrid calls, but only three recorded a first
+path within 5\,s. Thirteen of the 14 returned the prepared path with zero
+ant walks. This distinction matters for applications with a strict deadline.
+
+\begin{table}[H]
+  \centering
+  \caption{Separate \texttt{cProfile} runs on case 500, seed 0 of
+  \texttt{random512-20-1} and \texttt{8room\_001}. Times are in ms.
+  Self time excludes callees. Cumulative time includes them.}
+  \label{tab:p5-profile}
+  \tablefont
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
+    \toprule
+    & & \multicolumn{3}{c}{Random} & \multicolumn{3}{c}{Rooms} \\
+    \cmidrule(lr){3-5}\cmidrule(lr){6-8}
+    Solver & Function & Calls & Self & Cum. & Calls & Self & Cum. \\
+    \midrule
+    A*     & \texttt{solve}           & 1 & 10.83 & 29.47 & 1 & 24.91 & 66.95 \\
+    JPS    & \texttt{pruned\_directions} & 1633 & 2.57 & 3.85 & 484 & 0.95 & 1.42 \\
+    Theta* & \texttt{line\_of\_sight} & 11841 & 39.68 & 59.93 & 19665 & 65.15 & 97.72 \\
+    ACO    & \texttt{solve}           & 1 & 2726.90 & 4673.19 & 1 & 2960.70 & 5003.23 \\
+    Hybrid & \texttt{distance\_map}   & 1 & 340.73 & 1044.90 & 1 & 417.47 & 1325.91 \\
+    Hybrid & \texttt{\_polish\_path}  & 1 & 0.18 & 663.26 & 1 & 0.26 & 1514.54 \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+Visibility checks accounted for 35--38\% of Theta* runtime in the function
+body alone, its largest single cost. Both profiled ACO calls failed to find a path. Hybrid spent
+1.71\,s and 2.84\,s on the distance map and initial repair alone. These
+costs help explain the delay before its first recorded solution.
+
+\paragraph{Peak memory.}
+We measured the peak Windows working set of a fresh process for each
+solver and main case at seed 0. This includes the interpreter, imports and
+grid. Median peaks across 126 cases were 39.71\,MiB for A*, 38.09 for JPS,
+39.60 for Theta*, 57.76 for ACO and 92.79 for Hybrid. We use all 630
+process measurements. A separate \texttt{tracemalloc} pass returned only
+503 values, missing every Hybrid run and one Theta* run.
+
+\begin{table}[H]
+  \centering
+  \caption{Environment for the measurements on 21 December 2026.}
+  \label{tab:p5-machine}
+  \tablefont
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
+    \toprule
+    Processor and RAM & Intel Core i5-11400H at 2.70\,GHz, 12 logical CPUs, 16\,GiB \\
+    System and code & Windows 11 build 28000, AMD64, CPython 3.12.10, \texttt{d868ff1} \\
+    Libraries & NumPy 2.3.5, SciPy 1.17.1, Matplotlib 3.11.1, psutil 7.2.2 \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\paragraph{Reproduction.}
+Use \texttt{report.json} and \texttt{scaling.json} in
+\texttt{experiments/configs} with the solver revision in
+Table~\ref{tab:p5-machine}. The runner saves one row per attempt,
+histories, configuration snapshots and input and code fingerprints.
+The original run used up to six concurrent workers. Contention can change
+timings and the number of walks completed. Profiling and memory passes
+are excluded from all runtime comparisons. The configuration guide gives
+the commands for rebuilding the tables and figures from the timing files.
+\clearpage
+\input{section/05_p1_ablation}
+\clearpage
+\input{section/05_p3_aco_tuning}

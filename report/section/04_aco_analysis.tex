@@ -1,0 +1,108 @@
+\clearpage
+\subsection{MAX--MIN ACO: Correctness, Convergence, and Complexity}
+\label{sec:aco-analysis}
+
+\paragraph{Pseudocode.}
+Algorithm~\ref{alg:grid-mmas} summarizes our grid-based MMAS implementation.
+
+\begin{breakalgorithm}{Grid-Based MAX--MIN Ant System (\code{src/algorithms/aco.py})}{alg:grid-mmas}
+\Require Grid $G$, start $s$, goal $g$, seed, budget $(E_{\max}, T_{\max})$, parameters $(\alpha, \beta, \rho, m, \tau_{\min}, \tau_{\max}, Q, L_{\max})$
+\Ensure Best valid path $P^{*}$, length $L^{*}$, evaluation count $\text{evals}$, history
+\If{$s$ or $g$ is blocked} \Return $(\emptyset, \infty, 0, [])$ \EndIf
+\If{$s = g$} \Return $([s], 0, 0, [(t, 0)])$ \EndIf
+\State Initialize $\tau[y, x, d] \leftarrow \tau_{\max}$ for all $(x, y) \in V,\; d \in \{0,\dots,7\}$
+\State $P^{*} \leftarrow \emptyset,\quad L^{*} \leftarrow \infty,\quad \text{evals} \leftarrow 0$
+\While{$\text{evals} < E_{\max}$ \textbf{and} $\text{elapsed} < T_{\max}$}
+  \State $P_{\mathrm{iter}} \leftarrow \emptyset,\quad L_{\mathrm{iter}} \leftarrow \infty$
+  \For{$k = 1, \dots, \min(m, E_{\max} - \text{evals})$}
+    \If{$\text{elapsed} \ge T_{\max}$} \textbf{break} \EndIf
+    \State Construct walk $P_k$ from $s$ using tabu set and $p_{ij}^k \propto \tau_{ij}^{\alpha}\eta(j,g)^{\beta}$ ($\le L_{\max}$ steps)
+    \State $\text{evals} \leftarrow \text{evals} + 1$
+    \If{$P_k$ reaches $g$}
+      \State $P_k \leftarrow \Call{RemoveLoops}{P_k, G}$
+      \If{$L(P_k) < L_{\mathrm{iter}}$} $P_{\mathrm{iter}} \leftarrow P_k,\; L_{\mathrm{iter}} \leftarrow L(P_k)$ \EndIf
+    \EndIf
+  \EndFor
+  \If{$P_{\mathrm{iter}} \neq \emptyset$ \textbf{and} \code{local\_search\_fn} is set}
+    \State $P_{\mathrm{iter}} \leftarrow \code{local\_search\_fn}(P_{\mathrm{iter}})$
+  \EndIf
+  \If{$P_{\mathrm{iter}} \neq \emptyset$ \textbf{and} $L(P_{\mathrm{iter}}) < L^{*}$} \Comment{Strict inequality \cite{stutzle2002convergence}}
+    \State $P^{*} \leftarrow P_{\mathrm{iter}},\quad L^{*} \leftarrow L(P_{\mathrm{iter}})$
+    \State Append $(\text{elapsed}, L^{*})$ to history
+  \EndIf
+  \State $\tau \leftarrow (1 - \rho)\,\tau$
+  \If{$P_{\mathrm{best}} \neq \emptyset$} Deposit $Q / L(P_{\mathrm{best}})$ along directed edges of $P_{\mathrm{best}}$ \EndIf
+  \State $\tau \leftarrow \mathrm{clip}(\tau, \tau_{\min}, \tau_{\max})$
+\EndWhile
+\State \Return $(P^{*}, L^{*}, \text{evals}, \text{history})$
+\end{breakalgorithm}
+
+\paragraph{Invariants and termination.}
+Three loop invariants hold at the end of every iteration:
+(i)~\emph{Pheromone boundedness:} $\tau_{\min} \le \tau[y, x, d] \le \tau_{\max}$
+for every directed edge;
+(ii)~\emph{Path validity:} if $P^{*} \neq \emptyset$, then $P^{*}$ starts at
+$s$, ends at $g$, visits only free cells, and uses only legal 8-connected
+no-corner-cutting transitions (enforced by \code{Grid.neighbours} during walk
+construction and preserved by \code{\_remove\_loops});
+(iii)~\emph{Incumbent monotonicity:} $L^{*}$ is strictly non-increasing across
+iterations because $P^{*}$ is replaced only when $L_{\mathrm{iter}} < L^{*}$.
+Termination is guaranteed because every ant walk increments $\text{evals}$ by
+$1$ and executes at most $L_{\max}$ steps, while both the outer loop and inner
+walk loop check the cooperative wall-clock deadline $T_{\max}$.
+
+\paragraph{Guarantee type and meaning of St{\"u}tzle \& Dorigo (2002).}
+In bounded time or bounded evaluations, plain ACO provides \textbf{no
+completeness or optimality guarantee}: ants may fail to reach $g$ (returning
+\code{success=False}) or converge prematurely to a suboptimal corridor.
+
+\begin{theorem}[Asymptotic Convergence in Value \cite{stutzle2002convergence}]
+\label{thm:aco-convergence}
+Because Algorithm~\ref{alg:grid-mmas} enforces $\tau_{\min} > 0$, evaporation
+$\rho \in (0, 1)$, and bounded deposit $Q / L < \infty$ with finite heuristic
+values $\eta \in (0, \infty)$, it belongs to $\mathrm{ACO}_{\tau_{\min}}$.
+For any optimal path $P_{\mathrm{opt}}$ of length $\le L_{\max}$, every step
+retains a strictly positive lower-bound probability $p_{\min} > 0$, so
+$\hat{p} \ge p_{\min}^{L_{\max}} > 0$ per ant walk and the probability
+$P^{*}(t)$ of finding $P_{\mathrm{opt}}$ at least once within $t$ iterations
+satisfies
+\[
+  P^{*}(t) \ge 1 - (1 - \hat{p})^{t} \;\xrightarrow{\;t \to \infty\;}\; 1.
+\]
+\end{theorem}
+
+\begin{remark}[Practical weakness of Theorem~\ref{thm:aco-convergence}]
+Convergence in value is a \emph{weak} practical promise: pure uniform random
+search shares the exact same asymptotic property, and
+Theorem~\ref{thm:aco-convergence} provides no polynomial bound on the number of
+iterations required. On a $512 \times 512$ grid where
+$L_{\mathrm{opt}} \approx 200$--$400$, $p_{\min}^{L_{\mathrm{opt}}}$ is
+astronomically small, explaining why A* solves such instances optimally in
+milliseconds while plain ACO fails within a practical evaluation budget.
+\end{remark}
+
+\paragraph{Time and space complexity.}
+Let $|V| = H \cdot W$ be the number of grid cells, $m$ be the number of ants
+per iteration, and $L_{\max}$ be the per-ant step limit.
+\begin{itemize}
+  \item \textbf{Per-iteration time:} Each ant performs at most $L_{\max}$
+  steps, inspecting up to $8$ cached neighbors per step in $O(1)$ time, plus
+  $O(|P_k|) \subseteq O(L_{\max})$ for loop removal if it reaches $g$.
+  End-of-iteration global evaporation and clamping traverse the dense
+  $(H, W, 8)$ NumPy array in $O(|V|)$ time, while pheromone deposit takes
+  $O(|P_{\mathrm{best}}|) \subseteq O(L_{\max})$. Thus each iteration runs in
+  \[
+    O(m \cdot L_{\max} \cdot 8 + |V|) = O(m \cdot L_{\max} + |V|).
+  \]
+  With a fixed evaluation budget $E_{\max}$, the number of iterations is
+  $\lceil E_{\max} / m \rceil$, giving total time
+  $O(E_{\max} \cdot L_{\max} + \frac{E_{\max}}{m} |V|)$: smaller $m$ performs
+  more pheromone-update sweeps over the $(H, W, 8)$ tensor (increasing runtime),
+  whereas larger $m$ reduces sweep overhead at the cost of fewer learning
+  updates.
+  \item \textbf{Space complexity:} The dense pheromone tensor requires
+  $8|V|$ doubles ($\approx 16\,\text{MB}$ on $512 \times 512$), on-demand
+  neighbor and heuristic caches hold at most $O(|V|)$ entries, and each ant's
+  tabu set and path require $O(L_{\max})$ memory, yielding total space
+  $O(|V| + L_{\max})$.
+\end{itemize}

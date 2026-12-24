@@ -1,0 +1,87 @@
+\clearpage
+\subsection{Ant Colony Optimization on 2D Grids (MAX--MIN Ant System)}
+\label{sec:aco-algorithm}
+
+Ant Colony Optimization (ACO) is a population-based metaheuristic inspired by
+the foraging behavior of real ants, which communicate indirectly through
+chemical pheromone trails deposited on the environment (\emph{stigmergy})
+\cite{dorigo1997ant}. Because shorter paths between nest and food are traversed
+more frequently, pheromone accumulates faster on shorter routes and creates a
+positive feedback loop that guides subsequent ants.
+
+While classic ACO variants such as Ant Colony System (ACS)
+\cite{dorigo1997ant} and MAX--MIN Ant System (MMAS)
+\cite{stutzle2000mmas} were originally designed for the Traveling Salesman
+Problem (TSP), we adapt MMAS to 8-connected 2D grid pathfinding from start
+$s$ to goal $g$ under the MovingAI no-corner-cutting movement rules
+(\code{src/algorithms/aco.py}):
+
+\begin{enumerate}
+  \item \textbf{Pheromone representation:} Pheromone trails are stored in a
+  dense floating-point tensor $\tau \in \R^{H \times W \times 8}$ indexed by
+  $(y, x, d)$, where $d \in \{0,\dots,7\}$ indexes the eight cardinal and
+  diagonal directions. All entries are initialized to $\tau_{\max}$ to
+  encourage broad initial exploration, and clamped to $[\tau_{\min}, \tau_{\max}]$
+  with $0 < \tau_{\min} < \tau_{\max}$ after every iteration.
+
+  \item \textbf{Wall-unaware heuristic desirability:} In plain ACO, each
+  neighbor cell $j$ is assigned a greedy distance hint based purely on
+  straight-line Euclidean distance to the goal:
+  \[
+    \eta(j, g) = \frac{1}{d_{\mathrm{euclid}}(j, g) + \varepsilon},
+    \qquad \varepsilon = 0.1.
+  \]
+  Deliberately ignoring obstacles mirrors a general-purpose metaheuristic with
+  minimal domain knowledge and exposes why ants struggle in cluttered maps and
+  room bottlenecks compared with A*. Setting $\beta = 0$ disables this hint
+  completely for our ablation study.
+
+  \item \textbf{Stochastic ant walk (one evaluation = one walk):} Each of the
+  $m$ ants in an iteration starts at $s$ with a per-ant tabu set of visited
+  cells to prevent immediate backtracking. At cell $i$, let $\mathcal{N}_i^k$
+  be the set of unvisited legal 8-connected neighbors (no corner cutting).
+  Ant $k$ chooses its next cell $j \in \mathcal{N}_i^k$ according to the
+  random-proportional rule:
+  \[
+    p_{ij}^{k} =
+    \frac{[\tau_{ij}]^{\alpha}\,[\eta(j, g)]^{\beta}}
+         {\sum_{u \in \mathcal{N}_i^k} [\tau_{iu}]^{\alpha}\,[\eta(u, g)]^{\beta}},
+    \qquad j \in \mathcal{N}_i^k,
+  \]
+  where $\alpha \ge 0$ and $\beta \ge 0$ weight pheromone intensity and
+  heuristic desirability, respectively. If $\mathcal{N}_i^k = \emptyset$
+  (dead-end) or the walk reaches $L_{\max}$ steps without hitting $g$, the walk
+  is marked failed while still counting as one evaluation.
+
+  \item \textbf{Linear-time loop and detour removal:} Whenever an ant reaches
+  $g$, we run an $O(|P|)$ shortcut pass over its path $P$: from each vertex
+  $P[i]$, the pass jumps directly to the furthest subsequent vertex $P[j]$
+  ($j > i$) that is a verified legal 8-connected neighbor of $P[i]$. Because
+  every jump follows a valid grid edge and replaces $\ge 2$ steps with a single
+  step of cost $\le \sqrt{2}$, path validity is preserved and length never
+  increases.
+
+  \item \textbf{MMAS pheromone update:} After the $m$ ants complete their
+  walks, the global best path $P^{*}$ is updated using a \emph{strict}
+  inequality ($L(P_{\mathrm{iter}}) < L(P^{*})$), following
+  St{\"u}tzle and Dorigo \cite{stutzle2002convergence}. Pheromones then
+  evaporate globally, receive reinforcement $\Delta \tau = Q / L_{\mathrm{best}}$
+  along the directed edges of the iteration-best (or global-best) valid path,
+  and are clamped:
+  \[
+    \tau_{ij} \leftarrow \mathrm{clip}\!\Big((1 - \rho)\,\tau_{ij}
+    + \mathbf{1}[(i,j) \in P_{\mathrm{best}}]\,\frac{Q}{L_{\mathrm{best}}},\;
+    \tau_{\min},\; \tau_{\max}\Big),
+  \]
+  where $\rho \in (0, 1)$ is the evaporation rate and $Q > 0$ is the deposit
+  constant.
+\end{enumerate}
+
+\paragraph{Plug-in architecture for hybridization.}
+To enable a controlled ablation in our Hybrid ACO--A* extension,
+\code{aco.solve} exposes three optional hooks that default to \code{None} in
+plain ACO: (a)~\code{hint\_fn} (replaceable distance hint or precomputed 2D
+distance map), (b)~\code{initial\_pheromone} (pre-seeded $(H,W,8)$ tensor,
+defensively copied and clamped), and (c)~\code{local\_search\_fn}
+(post-iteration repair on the iteration-best path). Leaving all three hooks as
+\code{None} reproduces plain ACO identically for the same random seed.

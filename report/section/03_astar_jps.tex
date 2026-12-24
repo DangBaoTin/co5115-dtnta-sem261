@@ -1,0 +1,398 @@
+% A*, Weighted A*, and JPS (Owner: P1). Included from 03_algorithms.tex.
+\subsection{A* and Weighted A*}
+\label{sec:astar}
+
+\paragraph{Core idea and evaluation function.}
+A*~\cite{hart1968formal} is a best-first graph search algorithm that
+accelerates Dijkstra's shortest-path search by incorporating domain-specific
+geometric guidance toward the goal.
+To avoid notational conflict with the path-cost function \(g(\cdot)\), we
+denote the start and goal cells in this section by \(s_{\mathrm{start}}\) and
+\(s_{\mathrm{goal}}\) (corresponding to \(s\) and \(g\) in
+Problem~\ref{prob:grid-shortest-path}).
+
+During search, A* maintains for each discovered cell \(u \in V\) the cost
+\(g(u)\) of the shortest path found so far from \(s_{\mathrm{start}}\) to
+\(u\), together with a heuristic estimate
+\(h(u) = h(u, s_{\mathrm{goal}}) \ge 0\) of the remaining shortest-path
+distance from \(u\) to \(s_{\mathrm{goal}}\).
+Weighted A*~\cite{pohl1970heuristic} generalizes A* by introducing a
+non-negative inflation weight \(w \ge 0\) in the node evaluation function:
+\[
+    f_w(u) = g(u) + w \cdot h(u).
+\]
+At each iteration, the algorithm expands the unsettled frontier cell minimizing
+\(f_w(u)\).
+Varying the single parameter \(w\) smoothly spans three classical search
+regimes within one unified solver:
+\begin{itemize}
+    \item \textbf{Uninformed search (\(w = 0\), or equivalently \(h \equiv 0\)):}
+    \(f_0(u) = g(u)\), reducing the algorithm to Dijkstra's algorithm, which
+    expands cells strictly in order of increasing distance from
+    \(s_{\mathrm{start}}\).
+    \item \textbf{Exact informed search (\(w = 1\)):}
+    \(f_1(u) = g(u) + h(u)\), yielding standard A*. When \(h\) is admissible
+    and consistent (proved in the Algorithm Analysis section), A* is guaranteed
+    to return an optimal 8-connected path of exact length \(L_{A^*}\) while
+    focusing search toward \(s_{\mathrm{goal}}\).
+    \item \textbf{Bounded-suboptimal search (\(w > 1\)):} Inflating the
+    heuristic biases the priority queue aggressively toward
+    \(s_{\mathrm{goal}}\), trading strict optimality for dramatic reductions in
+    node expansions and runtime. Under a consistent heuristic, the returned
+    path length remains provably bounded by \(w \cdot L_{A^*}\) (Algorithm
+    Analysis section).
+\end{itemize}
+Beyond studying the speed--optimality trade-off directly, our parameterized
+Weighted A* solver also serves as the exact and suboptimal building block
+reused by the Hybrid ACO--A* solver described later in this section.
+
+\paragraph{Distance heuristics.}
+Because all 8-connected grid solvers operate on the same step costs (\(1\) for
+cardinal moves and \(\sqrt{2}\) for diagonal moves), we implement three
+heuristics in \code{src/core/heuristics.py}, where
+\(\Delta x = \abs{u_x - (s_{\mathrm{goal}})_x}\) and
+\(\Delta y = \abs{u_y - (s_{\mathrm{goal}})_y}\).
+Table~\ref{tab:heuristics} summarizes their formulas and geometric
+interpretations.
+
+\begin{table}[!ht]
+    \centering
+    \caption{Distance heuristics implemented in \code{src/core/heuristics.py}
+    for 8-connected grid search.}
+    \label{tab:heuristics}
+    \tablefont
+    \begin{tabular}{@{}lp{4.7cm}p{5.8cm}@{}}
+        \toprule
+        \textbf{Heuristic} & \textbf{Formula \(h(u, s_{\mathrm{goal}})\)} & \textbf{Geometric interpretation} \\
+        \midrule
+        Zero (\code{zero}) & \(0\) & No geometric guidance; reduces A* to Dijkstra's algorithm. \\
+        Euclidean (\code{euclidean}) & \(\sqrt{\Delta x^2 + \Delta y^2}\) & Straight-line distance in \(\R^2\); ignores the \(45^\circ\) movement restriction. \\
+        Octile (\code{octile}) & \(\abs{\Delta x - \Delta y} + \sqrt{2}\,\min(\Delta x, \Delta y)\) & Exact shortest distance on an obstacle-free 8-connected grid (\(\min(\Delta x, \Delta y)\) diagonal steps plus \(\abs{\Delta x - \Delta y}\) cardinal steps). \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Let \(h^*(u)\) denote the true shortest-path distance from \(u\) to
+\(s_{\mathrm{goal}}\) in \(G\).
+As proved formally in the Algorithm Analysis section, these heuristics satisfy
+the pointwise dominance hierarchy
+\[
+    0 = h_{\mathrm{zero}}(u) \le h_{\mathrm{euc}}(u) \le h_{\mathrm{oct}}(u) \le h^*(u)
+    \qquad \forall u \in V.
+\]
+All three heuristics are admissible and consistent on \(G\), so standard A*
+(\(w = 1\)) returns the exact same optimal path length \(L_{A^*}\) under every
+choice, while tighter heuristics expand progressively fewer cells.
+Octile distance is therefore the default heuristic for A*, Weighted A*, and
+JPS, whereas Zero and Euclidean serve as controlled baselines in our heuristic
+ablation study (Experiments section).
+
+\paragraph{Algorithm description.}
+Algorithm~\ref{alg:astar} presents the complete procedure for (Weighted) A* as
+implemented in \code{src/algorithms/astar.py}.
+
+\par\medskip\noindent\hrule\smallskip
+{\captionof{algorithm}{A* and Weighted A* (8-connected grid, lazy deletion)}
+\label{alg:astar}}
+\vspace{-4pt}\hrule\smallskip
+{\begin{algorithmic}[1]
+    \Function{WeightedAStar}{$G, s_{\mathrm{start}}, s_{\mathrm{goal}}, h, w, T_{\max}$}
+      \If{$s_{\mathrm{start}} \notin V$ \textbf{or} $s_{\mathrm{goal}} \notin V$}
+        \Return \code{no\_solution}
+      \EndIf
+      \If{$s_{\mathrm{start}} = s_{\mathrm{goal}}$}
+        \Return $([s_{\mathrm{start}}],\; 0)$
+      \EndIf
+      \State $g(s_{\mathrm{start}}) \gets 0$;\quad $\mathit{parent} \gets \emptyset$;\quad $\mathit{CLOSED} \gets \emptyset$;\quad $\mathit{expanded} \gets 0$
+      \State $h_0 \gets h(s_{\mathrm{start}}, s_{\mathrm{goal}})$ \textbf{if} $w > 0$ \textbf{else} $0$
+      \State $\mathit{OPEN} \gets \{(w \cdot h_0,\; h_0,\; s_{\mathrm{start}})\}$ \Comment{min-heap ordered lexicographically}
+      \While{$\mathit{OPEN} \neq \emptyset$}
+        \If{$T_{\max}$ is set \textbf{and} $(\mathit{expanded} \bmod 256 = 0)$ \textbf{and} elapsed $\ge T_{\max}$}
+          \Return \code{max\_time}
+        \EndIf
+        \State $(f, h_u, u) \gets \mathrm{PopMin}(\mathit{OPEN})$
+        \If{$u \in \mathit{CLOSED}$} \textbf{continue} \Comment{discard stale heap entry}
+        \EndIf
+        \If{$u = s_{\mathrm{goal}}$}
+          \Return $\mathrm{ReconstructPath}(\mathit{parent}, s_{\mathrm{goal}})$
+        \EndIf
+        \State $\mathit{CLOSED} \gets \mathit{CLOSED} \cup \{u\}$;\quad $\mathit{expanded} \gets \mathit{expanded} + 1$
+        \For{each $(v, c(u, v)) \in \mathrm{Neighbours}_8(u)$}
+          \If{$v \in \mathit{CLOSED}$} \textbf{continue}
+          \EndIf
+          \State $g_{\mathrm{cand}} \gets g(u) + c(u, v)$
+          \If{$g_{\mathrm{cand}} < g(v)$} \Comment{$g(v) = +\infty$ if undiscovered}
+            \State $g(v) \gets g_{\mathrm{cand}}$;\quad $\mathit{parent}(v) \gets u$
+            \State $h_v \gets h(v, s_{\mathrm{goal}})$ \textbf{if} $w > 0$ \textbf{else} $0$
+            \State push $(g_{\mathrm{cand}} + w \cdot h_v,\; h_v,\; v)$ onto $\mathit{OPEN}$
+          \EndIf
+        \EndFor
+      \EndWhile
+      \Return \code{no\_solution}
+    \EndFunction
+\end{algorithmic}}
+\smallskip\hrule\vspace{\parskip}
+
+\paragraph{Implementation and data-structure design choices.}
+Several design decisions in \code{astar.py} directly govern runtime
+performance, determinism, and numerical reliability (and underpin the
+complexity analysis in the Algorithm Analysis section):
+\begin{enumerate}
+    \item \textbf{Goal test upon extraction, not upon generation:} Line~10
+    checks \(u = s_{\mathrm{goal}}\) only when \(s_{\mathrm{goal}}\) is popped
+    with the minimum \(f_w\)-value from \(\mathit{OPEN}\), rather than when it
+    is first discovered as a neighbor. Stopping on first discovery would
+    violate optimality whenever a longer initial path reaches
+    \(s_{\mathrm{goal}}\) before a shorter path has been explored.
+    \item \textbf{Binary min-heap with lazy deletion:} Python's \code{heapq}
+    does not provide an \(O(\log\abs{V})\) decrease-key operation. Whenever a
+    strictly shorter path to an already-open cell \(v\) is found (Line~15), we
+    update \(g(v)\) and \(\mathit{parent}(v)\) in \(O(1)\) hash maps
+    (\code{dict}) and push a fresh priority tuple onto \(\mathit{OPEN}\).
+    Outdated entries remain in the heap until popped and are discarded in
+    \(O(1)\) time via the \(\mathit{CLOSED}\) hash set (\code{set}, Line~9).
+    Because cells in \(\mathit{CLOSED}\) are never reopened (Line~13), each
+    vertex is expanded at most once; we prove in the Algorithm Analysis section
+    that skipping re-expansion preserves exact optimality for \(w = 1\) and the
+    \(w \cdot L_{A^*}\) bound for \(w > 1\) whenever \(h\) is consistent.
+    \item \textbf{High-\(g\) / low-\(h\) deterministic tie-breaking:} On
+    uniform-cost 2D grids, many distinct optimal paths share the exact same
+    \(f\)-value, forming large equal-\(f\) plateaus between
+    \(s_{\mathrm{start}}\) and \(s_{\mathrm{goal}}\). Pushing the tuple
+    \((f_w(u), h(u), u)\) breaks \(f\)-ties in favor of smaller
+    \(h(u)\)---equivalently larger \(g(u)\) when \(w = 1\)---steering the
+    search straight toward \(s_{\mathrm{goal}}\) instead of fanning out across
+    the entire equal-\(f\) plateau. Using the coordinate pair \(u = (x, y)\) as
+    the final key guarantees completely deterministic behavior across runs.
+    \item \textbf{Exact path length and cooperative budget enforcement:} Upon
+    reaching \(s_{\mathrm{goal}}\), \(\mathrm{ReconstructPath}\) traces
+    \(\mathit{parent}\) pointers back to \(s_{\mathrm{start}}\) and recomputes
+    \(L(P)\) from individual step costs using compensated floating-point
+    summation (\code{math.fsum}), eliminating accumulated rounding drift
+    against MovingAI \code{.scen} reference optima. Wall-clock timeout checks
+    (\code{budget.max\_time}) are amortized over every 256 expansions
+    (\code{expanded \& 255 == 0}) to avoid per-node timer overhead while
+    remaining responsive on large maps.
+\end{enumerate}
+
+\subsection{Jump Point Search (JPS)}
+\label{sec:jps}
+
+\paragraph{Motivation: eliminating path symmetry.}
+Even with an exact Octile heuristic and deterministic tie-breaking, A* on
+uniform-cost 8-connected grids suffers from \emph{path symmetry}.
+In an obstacle-free region separating two cells by \((\Delta x, \Delta y)\),
+many distinct permutations of the same cardinal and diagonal steps yield
+identical minimum path cost.
+For example, between \(S = (1, 4)\) and \(G = (7, 1)\)
+(\(\Delta x = 6, \Delta y = 3\)), there are \(\binom{6}{3} = 20\) distinct
+optimal paths---each taking 3 diagonal and 3 straight steps for exact length
+\(3 + 3\sqrt{2} \approx 7.243\)---spanning a 16-cell equal-\(f\) optimal region
+(Figure~\ref{fig:path-symmetry}a).
+Standard A* expands intermediate cells step by step across such regions (and
+floods large portions of the equal-\(f\) plateau whenever obstacles trigger
+detours or ties are broken differently), even though an optimal grid path only
+ever needs to turn near obstacle corners or upon aligning with the goal.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.96\linewidth]{p1/path_symmetry.pdf}
+    \caption{Illustration of open-space path symmetry on an empty \(9 \times 6\)
+    grid from \(S = (1, 4)\) to \(G = (7, 1)\)
+    (\(L^* = 3 + 3\sqrt{2} \approx 7.243\)). (a)~Three representative paths out
+    of \(\binom{6}{3} = 20\) distinct equal-cost optimal paths lying inside the
+    16-cell equal-\(f\) region (shaded). (b)~Jump Point Search breaks symmetry
+    online by advancing diagonally until an orthogonal probe scan detects a
+    jump point---here \((4, 1)\), whose horizontal scan discovers
+    \(G\)---expanding only 2 jump points (\((1, 4)\) and \((4, 1)\)) instead
+    of stepping through intermediate cells.}
+    \label{fig:path-symmetry}
+\end{figure}
+
+Jump Point Search (JPS)~\cite{harabor2011online,harabor2014improving}
+generalizes this pruning rule to arbitrary obstacle layouts \emph{online}---requiring
+no map preprocessing and no auxiliary memory beyond A*'s standard search
+structures---while preserving exact 8-connected optimality
+(\(L_{\mathrm{JPS}} = L_{A^*}\)).
+Figure~\ref{fig:astar-vs-jps-synthetic} shows the resulting speedup once
+obstacles are present on our \(28 \times 18\) decoy-corridor grid: JPS
+returns the exact same optimal path of length \(25.485\) as A*, yet expands
+only 6 jump points compared to 96 cells for A* (a \(16\times\) reduction in
+heap expansions).
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.49\linewidth]{p1/astar_vs_jps_synthetic_astar.pdf}\hfill
+    \includegraphics[width=0.49\linewidth]{p1/astar_vs_jps_synthetic_jps.pdf}
+    \caption{Comparison of A* with Octile heuristic (left) and Jump Point Search
+    (right) on a \(28 \times 18\) decoy-corridor grid. Shaded cells indicate
+    expanded vertices. Both solvers find the exact optimal 8-connected path of
+    length \(25.485\), while JPS reduces priority-queue expansions from 96
+    cells to 6 jump points by skipping symmetric open-space interiors.}
+    \label{fig:astar-vs-jps-synthetic}
+\end{figure}
+
+\paragraph{Neighbor pruning and forced neighbors.}
+JPS retains the outer best-first search loop of A* (\(w = 1\),
+\(h = h_{\mathrm{oct}}\)), but replaces the full 8-neighbor expansion with two
+symmetry-breaking rules tailored to MovingAI's strict no-corner-cutting
+movement model (Definition~\ref{def:grid-graph};~\cite{harabor2014improving}).
+
+When a cell \(u = (x, y)\) is reached from its parent \(p = (p_x, p_y)\) along
+unit direction
+\(\vec{d} = (d_x, d_y) = (\operatorname{sgn}(x - p_x),\, \operatorname{sgn}(y - p_y))\),
+any neighbor of \(u\) that can already be reached from \(p\) with equal or
+strictly smaller cost \emph{without} passing through \(u\) can be safely
+discarded.
+Only \emph{natural} and \emph{forced} outgoing directions are kept:
+\begin{itemize}
+    \item \textbf{Start cell (\(p = \mathrm{None}\)):} All legal 8-connected
+    directions from \(u\) are retained.
+    \item \textbf{Diagonal arrival (\(d_x \neq 0\) and \(d_y \neq 0\)):}
+    Natural directions are \((d_x, 0)\), \((0, d_y)\), and---if
+    \((x + d_x, y)\), \((x, y + d_y)\), and \((x + d_x, y + d_y)\) are all
+    walkable---the continuing diagonal \((d_x, d_y)\).
+    There are \emph{no forced directions}: under strict no-corner-cutting, a
+    diagonal step into \(u\) already requires both adjacent orthogonal cells
+    \((x - d_x, y)\) and \((x, y - d_y)\) to be free, so no obstacle behind
+    \(u\) can block an alternative bypass around \(u\).
+    \item \textbf{Cardinal arrival---horizontal \((d_x, 0)\)} (vertical
+    \((0, d_y)\) is symmetric): The natural direction continues straight along
+    \((d_x, 0)\) if \((x + d_x, y)\) is walkable.
+    For each lateral offset \(s \in \{-1, +1\}\) with \(n_y = y + s\), if the
+    trailing side cell \((x - d_x, n_y)\) is blocked while the adjacent side
+    cell \((x, n_y)\) is free, then no legal path can cut diagonally past
+    \((x - d_x, n_y)\) from \(p\) to \((x, n_y)\).
+    Moving around the obstacle corner must therefore pass through \(u\),
+    forcing: (i)~the \(90^\circ\) cardinal turn \((0, s)\) (valid even when
+    \((x + d_x, y)\) ahead is blocked), and (ii)~the diagonal turn \((d_x, s)\)
+    whenever both \((x + d_x, y)\) and \((x + d_x, n_y)\) are free.
+\end{itemize}
+
+\paragraph{Iterative jumping.}
+Rather than pushing immediate pruned neighbors onto \(\mathit{OPEN}\), JPS
+scans straight along each retained direction \(\vec{d} = (d_x, d_y)\) until it
+hits an obstacle or map boundary, or identifies a \emph{jump point}
+\(u' = (x', y')\) satisfying one of three stopping conditions:
+\begin{enumerate}
+    \item \textbf{Goal reached:} \(u' = s_{\mathrm{goal}}\).
+    \item \textbf{Cardinal forced neighbor:} While scanning horizontally along
+    \((d_x, 0)\), \(u'\) has at least one forced neighbor---that is, for some
+    \(s \in \{-1, +1\}\), \((x' - d_x, y' + s) \notin V\) while
+    \((x', y' + s) \in V\) (and symmetrically for vertical scans along
+    \((0, d_y)\)).
+    \item \textbf{Diagonal sub-jump:} While advancing diagonally along
+    \((d_x, d_y)\) (verifying at every step that \((x + d_x, y)\),
+    \((x, y + d_y)\), and \((x + d_x, y + d_y)\) are all free), an orthogonal
+    cardinal scan launched from \(u'\) along \((d_x, 0)\) or \((0, d_y)\)
+    discovers a jump point.
+\end{enumerate}
+Only discovered jump points are pushed onto \(\mathit{OPEN}\), with exact
+transition cost \(k \cdot c_{\vec{d}}\), where
+\(k = \max(\abs{x' - x}, \abs{y' - y})\) is the number of single-cell steps
+jumped and \(c_{\vec{d}} = \sqrt{2}\) for diagonal jumps or \(1\) for cardinal
+jumps.
+
+\paragraph{Algorithm description.}
+Algorithm~\ref{alg:jps} summarizes our iterative JPS procedure as implemented
+in \code{src/algorithms/jps.py}.
+
+\par\medskip\noindent\hrule\smallskip
+{\captionof{algorithm}{Jump Point Search (strict no-corner-cutting, iterative)}
+\label{alg:jps}}
+\vspace{-4pt}\hrule\smallskip
+{\begin{algorithmic}[1]
+    \Function{JPS}{$G, s_{\mathrm{start}}, s_{\mathrm{goal}}, T_{\max}$}
+      \If{$s_{\mathrm{start}} \notin V$ \textbf{or} $s_{\mathrm{goal}} \notin V$}
+        \Return \code{no\_solution}
+      \EndIf
+      \If{$s_{\mathrm{start}} = s_{\mathrm{goal}}$}
+        \Return $([s_{\mathrm{start}}],\; 0)$
+      \EndIf
+      \State $g(s_{\mathrm{start}}) \gets 0$;\quad $\mathit{parent} \gets \emptyset$;\quad $\mathit{CLOSED} \gets \emptyset$;\quad $\mathit{expanded} \gets 0$
+      \State $h_0 \gets h_{\mathrm{oct}}(s_{\mathrm{start}}, s_{\mathrm{goal}})$;\quad $\mathit{OPEN} \gets \{(h_0,\; h_0,\; s_{\mathrm{start}})\}$
+      \While{$\mathit{OPEN} \neq \emptyset$}
+        \If{$T_{\max}$ is set \textbf{and} $(\mathit{expanded} \bmod 64 = 0)$ \textbf{and} elapsed $\ge T_{\max}$}
+          \Return \code{max\_time}
+        \EndIf
+        \State $(f, h_u, u) \gets \mathrm{PopMin}(\mathit{OPEN})$
+        \If{$u \in \mathit{CLOSED}$} \textbf{continue}
+        \EndIf
+        \If{$u = s_{\mathrm{goal}}$}
+          \Return $\mathrm{UnrollPath}(\mathit{parent}, s_{\mathrm{goal}})$
+        \EndIf
+        \State $\mathit{CLOSED} \gets \mathit{CLOSED} \cup \{u\}$;\quad $\mathit{expanded} \gets \mathit{expanded} + 1$
+        \For{each $\vec{d} = (d_x, d_y) \in \mathrm{PrunedDirections}(u, \mathit{parent}(u))$}
+          \State $u' \gets \Call{Jump}{u, \vec{d}, s_{\mathrm{goal}}}$
+          \If{$u' = \mathrm{None}$ \textbf{or} $u' \in \mathit{CLOSED}$} \textbf{continue}
+          \EndIf
+          \State $k \gets \max(\abs{u'_x - u_x}, \abs{u'_y - u_y})$
+          \State $c_{\vec{d}} \gets \sqrt{2}$ \textbf{if} $(d_x \neq 0 \land d_y \neq 0)$ \textbf{else} $1$
+          \State $g_{\mathrm{cand}} \gets g(u) + k \cdot c_{\vec{d}}$
+          \If{$g_{\mathrm{cand}} < g(u')$}
+            \State $g(u') \gets g_{\mathrm{cand}}$;\quad $\mathit{parent}(u') \gets u$
+            \State $h' \gets h_{\mathrm{oct}}(u', s_{\mathrm{goal}})$;\quad push $(g_{\mathrm{cand}} + h',\; h',\; u')$ onto $\mathit{OPEN}$
+          \EndIf
+        \EndFor
+      \EndWhile
+      \Return \code{no\_solution}
+    \EndFunction
+    \Statex
+    \Function{Jump}{$(x, y), (d_x, d_y), s_{\mathrm{goal}}$}
+      \Loop
+        \State $(x', y') \gets (x + d_x,\; y + d_y)$
+        \If{$(x', y') \notin V$} \Return $\mathrm{None}$
+        \EndIf
+        \If{$d_x \neq 0 \land d_y \neq 0$ \textbf{and} $((x', y) \notin V \lor (x, y') \notin V)$}
+          \Return $\mathrm{None}$ \Comment{no corner cutting}
+        \EndIf
+        \If{$(x', y') = s_{\mathrm{goal}}$} \Return $(x', y')$
+        \EndIf
+        \If{$d_x \neq 0 \land d_y \neq 0$} \Comment{diagonal jump}
+          \If{$\Call{Jump}{(x', y'), (d_x, 0), s_{\mathrm{goal}}} \neq \mathrm{None}$ \textbf{or} $\Call{Jump}{(x', y'), (0, d_y), s_{\mathrm{goal}}} \neq \mathrm{None}$}
+            \Return $(x', y')$
+          \EndIf
+        \ElsIf{$d_x \neq 0$} \Comment{horizontal jump}
+          \If{$\exists\, s \in \{-1, +1\} : (x, y + s) \notin V \land (x', y + s) \in V$}
+            \Return $(x', y')$
+          \EndIf
+        \Else \Comment{vertical jump}
+          \If{$\exists\, s \in \{-1, +1\} : (x + s, y) \notin V \land (x + s, y') \in V$}
+            \Return $(x', y')$
+          \EndIf
+        \EndIf
+        \State $(x, y) \gets (x', y')$
+      \EndLoop
+    \EndFunction
+\end{algorithmic}}
+\smallskip\hrule\vspace{\parskip}
+
+\paragraph{Practical implementation details.}
+\begin{itemize}
+    \item \textbf{Iterative jump loops:} Textbook JPS formulates
+    \(\mathrm{Jump}\) recursively, which can exceed Python's default recursion
+    depth (1000) on long open corridors in \(512 \times 512\) or
+    \(1024 \times 1024\) MovingAI maps and adds per-cell call overhead. Our
+    implementation separates \code{jump\_horizontal}, \code{jump\_vertical},
+    and \code{jump\_diagonal} into tight \code{while} loops indexing the
+    walkability table directly, keeping recursion depth constant (\(O(1)\)
+    stack depth: at most one cardinal scan invoked from a diagonal loop).
+    \item \textbf{Path unrolling:} Because \(\mathit{parent}\) pointers
+    connect consecutive jump points rather than adjacent cells,
+    \(\mathrm{UnrollPath}\) interpolates each straight or diagonal jump segment
+    step-by-step along \((\operatorname{sgn}(\Delta x), \operatorname{sgn}(\Delta y))\)
+    and computes \(L(P)\) with \code{math.fsum}. JPS therefore outputs a
+    complete cell-by-cell 8-connected path indistinguishable in format and
+    validity from A*'s output.
+    \item \textbf{Amortized timeout polling:} Because expanding a single jump
+    point can scan hundreds of grid cells across open space, JPS checks
+    \code{budget.max\_time} every 64 jump-point expansions
+    (\code{expanded \& 63 == 0}) instead of every 256 as in A*.
+    \item \textbf{Topology sensitivity:} JPS delivers order-of-magnitude
+    reductions in heap operations on open arenas and structured room/corridor
+    maps (e.g., \code{arena} and \code{32room\_000}), where long straight
+    segments dominate. Conversely, on highly cluttered random obstacle maps,
+    frequent obstacle corners create many forced neighbors and short jumps,
+    shrinking the speedup over plain A*---an effect quantified in the
+    Experiments section.
+\end{itemize}

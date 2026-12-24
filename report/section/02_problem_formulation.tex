@@ -1,2 +1,175 @@
 \section{Problem Formulation and Complexity}
-% TODO (P1): Formal definition (grid, start s, goal g, 8-connected, no corner cutting, P complexity class).
+
+\subsection{Formal Problem Definition}
+
+We study single-agent shortest-path planning on static two-dimensional occupancy
+grids following the MovingAI benchmark standard~\cite{sturtevant2012benchmarks}.
+A map of width \(W \in \mathbb{Z}_{>0}\) and height \(H \in \mathbb{Z}_{>0}\)
+consists of discrete cells indexed by integer coordinates
+\((x, y) \in \{0, \dots, W - 1\} \times \{0, \dots, H - 1\}\), with \((0, 0)\)
+located at the upper-left corner.
+Each cell is classified as either walkable (\code{.} or \code{G} in MovingAI
+\code{.map} files) or blocked (\code{@}, \code{O}, \code{T}, or \code{\#}),
+defining the free-cell set
+\[
+    V \subseteq \{0, \dots, W - 1\} \times \{0, \dots, H - 1\}.
+\]
+
+\begin{definition}[8-Connected Grid Graph without Corner Cutting]
+\label{def:grid-graph}
+Given a free-cell set \(V\), the associated grid graph is the undirected
+weighted graph \(G = (V, E, c)\) whose edge set \(E\) and step-cost function
+\(c : E \to \{1, \sqrt{2}\}\) are defined for all \(u = (x, y) \in V\) and
+\(v = (x + \Delta x, y + \Delta y) \in V\) with
+\(\Delta x, \Delta y \in \{-1, 0, 1\}\) as follows:
+\begin{enumerate}
+    \item \textbf{Cardinal (straight) move:} If \(\abs{\Delta x} + \abs{\Delta y} = 1\),
+    then \(\{u, v\} \in E\) with cost \(c(u, v) = 1\).
+    \item \textbf{Diagonal move (no corner cutting):} If
+    \(\abs{\Delta x} = \abs{\Delta y} = 1\), then \(\{u, v\} \in E\) if and
+    only if both adjacent cardinal cells are also free, i.e.,
+    \[
+        (x + \Delta x, y) \in V \quad \text{and} \quad (x, y + \Delta y) \in V,
+    \]
+    with cost \(c(u, v) = \sqrt{2}\).
+\end{enumerate}
+\end{definition}
+
+Two structural properties follow directly from Definition~\ref{def:grid-graph}:
+\begin{itemize}
+    \item \textbf{Sparsity:} Every vertex \(u \in V\) has degree
+    \(\deg(u) \le 8\), so by the handshaking lemma the undirected graph has
+    \(\abs{E} \le 4\abs{V} = O(\abs{V})\) edges (and at most \(8\abs{V}\)
+    directed neighbor transitions).
+    \item \textbf{Strictly positive costs:} Every edge satisfies
+    \(c(u, v) \ge \delta = 1 > 0\), making \(G\) a finite \(\delta\)-graph in
+    the framework of Hart, Nilsson, and Raphael~\cite{hart1968formal}.
+\end{itemize}
+
+\begin{problem}[2D 8-Connected Grid Shortest Path]
+\label{prob:grid-shortest-path}
+\leavevmode
+\begin{description}
+    \item[Input:] An 8-connected grid graph \(G = (V, E, c)\) induced by a
+    \(W \times H\) occupancy map, a start cell \(s \in V\), and a goal cell
+    \(g \in V\).
+    \item[Output:] A finite sequence of cells \(P = (v_0, v_1, \dots, v_k)\)
+    forming a valid path from \(s\) to \(g\), or a declaration that \(g\) is
+    unreachable from \(s\).
+    \item[Constraints:] Every cell along \(P\) must be in bounds and walkable
+    (\(v_i \in V\) for all \(0 \le i \le k\)), the endpoints must satisfy
+    \(v_0 = s\) and \(v_k = g\), and every consecutive step must be a legal
+    edge (\(\{v_i, v_{i+1}\} \in E\) for all \(0 \le i < k\)), obeying the
+    no-corner-cutting rule.
+    \item[Objective:] Minimize the total path length
+    \[
+        L(P) = \sum_{i=0}^{k-1} c(v_i, v_{i+1}),
+    \]
+    with the convention \(L((s)) = 0\) when \(s = g\). Let \(L^* = L_{A^*}\)
+    denote the optimal length over all valid \(s\)--\(g\) paths in \(G\).
+\end{description}
+\end{problem}
+
+Figure~\ref{fig:corner-cutting} illustrates the MovingAI no-corner-cutting
+constraint on a small \(11 \times 7\) grid.
+At columns \(3\)--\(4\), diagonally touching obstacles form a pinch that cannot
+be crossed diagonally; at column \(7\), the path must clear the single-wall
+corner with orthogonal steps rather than grazing the obstacle vertex.
+Because this definition matches MovingAI's exact transition model, every
+unweighted A* path length can be checked directly against the published
+\code{.scen} optima (within \(10^{-6}\) absolute tolerance), providing an
+automated correctness verification for the shared \code{Grid} implementation
+used across all solvers.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.72\linewidth]{p1/corner_cutting.pdf}
+    \caption{Illustration of the MovingAI 8-connected movement rule without
+    diagonal corner cutting on an \(11 \times 7\) grid. The optimal A* path
+    from \(s = (1, 2)\) to \(g = (9, 2)\) cannot squeeze through the
+    double-wall diagonal pinch (columns 3--4) or clip the single-wall corner
+    (column 7), resulting in 9 steps and exact length \(10.243\).}
+    \label{fig:corner-cutting}
+\end{figure}
+
+\begin{remark}[Any-Angle Movement Relaxation]
+\label{rem:any-angle}
+A*, Weighted A*, JPS, ACO, and Hybrid ACO--A* all search strictly within the
+8-connected graph \(G\) of Definition~\ref{def:grid-graph}.
+By contrast, Theta*~\cite{daniel2010theta} relaxes the adjacent-edge constraint
+by allowing any-angle straight segments between non-adjacent cells whenever an
+unobstructed line of sight exists, evaluating segment length by Euclidean
+distance.
+Because any-angle paths are not restricted to multiples of \(45^\circ\),
+Theta* can obtain paths shorter than \(L_{A^*}\) (yielding a negative
+optimality gap relative to the 8-connected reference in the Experiments
+section); this reflects a broader movement model rather than a violation of
+A*'s optimality on \(G\).
+\end{remark}
+
+\subsection{Computational Complexity Class}
+
+Unlike many combinatorial optimization problems where metaheuristics are
+traditionally applied, 2D 8-connected grid shortest path
+(Problem~\ref{prob:grid-shortest-path}) is solvable exactly in polynomial
+time: its decision version (``does there exist a valid \(s\)--\(g\) path of
+length at most \(K\)?'') lies in complexity class \(\mathbf{P}\), and the
+corresponding optimization problem is solvable in polynomial time
+(\(\mathbf{FP}\)).
+
+\begin{proposition}[Polynomial-Time Solvability]
+\label{prop:grid-in-p}
+Problem~\ref{prob:grid-shortest-path} can be solved exactly in
+\(O(N \log N)\) time and \(O(N)\) space, where \(N = WH\) is the total number
+of cells in the input grid.
+\end{proposition}
+
+\begin{proof}[Justification]
+From Definition~\ref{def:grid-graph}, an input grid of \(N = WH\) cells induces
+a sparse graph \(G = (V, E, c)\) with \(\abs{V} \le N\),
+\(\abs{E} \le 4\abs{V} \le 4N\), and strictly positive edge weights
+\(c(u, v) \in \{1, \sqrt{2}\}\).
+Running Dijkstra's algorithm (equivalently A* with the zero heuristic
+\(h \equiv 0\)) using a binary min-heap settles each vertex at most once and
+relaxes each edge at most once, terminating in
+\(O(\abs{E}\log\abs{V}) = O(N \log N)\) operations and \(O(N)\) memory.
+Moreover, every simple path length has the form \(a + b\sqrt{2}\) with integers
+\(0 \le a, b < N\), so path-cost comparisons require only polynomial precision.
+Hence, exact shortest-path planning on a 2D occupancy grid is firmly in
+\(\mathbf{P}\).
+\end{proof}
+
+\paragraph{Contrast with NP-hard path planning regimes.}
+This tractability stands in sharp contrast to harder path-planning settings
+where metaheuristics are genuinely well motivated:
+\begin{itemize}
+    \item \textbf{3D shortest paths among obstacles:} Finding the shortest
+    collision-free Euclidean path among polyhedral obstacles in three
+    dimensions is NP-hard~\cite{canny1987new}, eliminating known
+    polynomial-time exact solvers in general 3D environments.
+    \item \textbf{Multi-objective and constrained continuous routing:}
+    Practical domains such as 3D UAV trajectory planning simultaneously
+    optimize competing objectives---path length, altitude bounds, threat
+    safety, and turn/climb smoothness~\cite{phung2021safety}---where
+    discretizing the continuous state-and-heading space leads to severe
+    state-space explosion and makes tight admissible heuristics difficult to
+    construct.
+    \item \textbf{Combinatorial routing problems:} Ant Colony Optimization was
+    originally designed for NP-hard permutation problems such as the Traveling
+    Salesman Problem (TSP)~\cite{dorigo1997ant}, where exact search scales
+    exponentially in the worst case.
+\end{itemize}
+
+\paragraph{Implication for our critical comparison.}
+Establishing that Problem~\ref{prob:grid-shortest-path} lies in \(\mathbf{P}\)
+frames the central thesis of our study.
+Because a 2D grid has both polynomial worst-case complexity and strong
+Euclidean/octile geometric structure, informed exact algorithms (A*, JPS) are
+theoretically expected to outperform general-purpose stochastic metaheuristics
+(plain ACO) in both path optimality and runtime.
+Our evaluation therefore does not treat A*'s dominance as an unexpected
+outcome; instead, it uses A* as an exact reference to measure how much search
+structure ACO leaves unexploited on a \(\mathbf{P}\) problem, and to examine
+via our Hybrid ACO--A* extension how progressively injecting A*'s domain
+knowledge narrows the optimality gap---and at what point metaheuristic search
+ceases to add value over exact heuristic search.
