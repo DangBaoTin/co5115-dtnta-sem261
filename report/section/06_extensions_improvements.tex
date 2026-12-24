@@ -1,2 +1,381 @@
 \section{Extensions and Improvements}
-% TODO (P4): Hybrid ACO--A* (wall-aware hint, pheromone seeding, A* repair), ablation, and critical analysis.
+\label{sec:hybrid}
+
+\subsection{Hybrid ACO--A*: design}
+\label{sec:hybrid-design}
+
+A* is exact on a grid, so no other method can return a shorter path. ACO offers a different way to spend time, because it keeps improving its best path for as long as it runs. Our extension asks whether a small amount of A* can help ACO work on large maps with walls, and what that help costs.
+
+We search for a short path from a start cell \(s\) to a goal cell \(g\) on a grid \(G\). ACO builds paths with ants. At each step, an ant picks the next cell with probability proportional to \(\tau^{\alpha}\eta^{\beta}\), where \(\tau\) is the pheromone on that move, \(\eta\) is a hint that favors cells near the goal, and \(\alpha\) and \(\beta\) set how much each of them counts. After each iteration, the pheromone evaporates and the best path receives more. We use the MAX--MIN variant \cite{stutzle2000mmas}, which keeps the pheromone between \(\tau_{\min}\) and \(\tau_{\max}\). On a large map with walls, this plain search has three weak points. We give each one a component, and each component can be switched on or off.
+\begin{enumerate}
+  \item The default hint is the straight-line distance, which ignores walls and can lead ants into dead ends. The \emph{wall-aware hint} replaces it.
+  \item All pheromone starts equal, so the first ants know nothing about a good route. \emph{Pheromone seeding} gives them a route to start from.
+  \item The paths the ants find have detours and loops that make them longer than needed. \emph{A* repair} shortens them.
+\end{enumerate}
+
+\paragraph{Wall-aware hint.}
+We replace the straight-line distance by \(d^*(c)\), the true shortest distance from cell \(c\) to the goal \(g\). One backward Dijkstra search from \(g\) gives \(d^*\) for every cell that can reach the goal. Walls and cells cut off from the goal get an infinite distance, and the hint of a cell is \(\eta(c)=\dfrac{1}{d^*(c)+0.1}\).
+
+\paragraph{Pheromone seeding.}
+Before ACO starts, weighted A* with weight \(w\ge 1\) finds a path \(P_0\) whose length is at most \(w\) times the optimum \cite{pohl1970heuristic}, which is cheap because weighted A* expands few cells. We give every move of \(P_0\) the maximum pheromone and all other moves the minimum, so the first ants are pulled toward a good route, but they can still leave it. We also keep \(P_0\) as a fallback answer.
+
+\paragraph{A* repair.}
+A weighted A* path is greedy and often takes small detours, so it can be shortened. Repair picks two cells on a path that are at most \(M\) steps apart, runs A* between them, and replaces the stretch only if the new one is strictly shorter, so repair never makes a path longer. One call makes \(K\) such tries, and ACO calls the repair on the best path of every iteration. Before ACO starts, we also call it up to \(R\) times on \(P_0\), which we call polishing, because a shorter seed is a better start.
+
+The hybrid has one budget, the same as ACO's. The distance map, the seed search, and the polishing all count against the time limit, and ACO runs with the time that is left. The limit on evaluations counts ant walks only, and all A* work is reported separately as expanded nodes. Algorithm~\ref{alg:hybrid} gives the full procedure, with seed weight \(w\), repair span \(M\), \(K\) tries per repair call, and \(R\) polishing calls.
+
+\begin{breakalgorithm}{Hybrid ACO--A* (each component can be switched off)}{alg:hybrid}
+  \Procedure{HybridACOAStar}{$G, s, g, w, M, K, R$}
+    \If{$s = g$, $s$ or $g$ is blocked, or all three components are off}
+      \State \Return plain ACO on $(G, s, g)$
+    \EndIf
+    \State $\eta \gets$ straight-line hint
+    \If{wall-aware hint}
+      \State $d^* \gets$ backward Dijkstra from $g$;\quad $\eta(c) \gets \frac{1}{d^*(c) + 0.1}$
+    \EndIf
+    \State $\tau \gets \tau_{\max}$ on every move;\quad $P \gets \text{none}$
+    \If{pheromone seeding}
+      \State $P \gets$ weighted A* from $s$ to $g$ with weight $w$
+      \If{$P$ exists and A* repair is on}
+        \State $P \gets$ \Call{Repair}{$P$} repeated up to $R$ times (stop at the time limit)
+      \EndIf
+      \If{$P$ exists}
+        \State $\tau \gets \tau_{\min}$ on every move;\quad $\tau \gets \tau_{\max}$ on the moves of $P$
+      \EndIf
+    \EndIf
+    \State $B \gets$ ACO with hint $\eta$ and start pheromone $\tau$, run in the time that is left;
+    \Statex \hspace{\algorithmicindent} if A* repair is on, apply \Call{Repair}{} to the best path of each iteration
+    \State \Return the shorter of $B$ and $P$
+  \EndProcedure
+  \Statex
+  \Procedure{Repair}{$Q$}
+    \For{$K$ tries}
+      \State pick random $i<j$ on $Q$ with $j-i\le M$
+      \State $Q' \gets$ A* from $Q_i$ to $Q_j$
+      \If{$Q'$ is strictly shorter than $Q_i\ldots Q_j$}
+        \State replace the stretch by $Q'$ and cut any loop
+      \EndIf
+    \EndFor
+    \State \Return $Q$
+  \EndProcedure
+\end{breakalgorithm}
+
+\subsection{Quality guarantee}
+\label{sec:hybrid-guarantee}
+
+Plain ACO has no bound on how far its answer is from the optimum, and on a large map it may return no path at all, but the seed gives the hybrid a bound. Let \(L^*\) be the length of a shortest path, and let \(P_0\) and \(P_1\) be the seed before and after polishing (without repair, \(P_1=P_0\)).
+
+\begin{proposition}[length bound]\label{prop:bound}
+If pheromone seeding is on and the seed search finishes within the time limit, the path returned by the hybrid has a length \(L\) with
+\[
+  L^* \;\le\; L \;\le\; L(P_1) \;\le\; L(P_0) \;\le\; w\,L^*.
+\]
+\end{proposition}
+
+\begin{proof}
+The octile distance never overestimates the true distance on the 8-connected grid, where straight moves cost 1 and diagonal moves cost \(\sqrt2\), so weighted A* returns a path of length at most \(w L^*\) \cite{pohl1970heuristic}. This gives the last inequality. Repair replaces a stretch only when the new one is strictly shorter, so polishing cannot make the path longer, which gives \(L(P_1)\le L(P_0)\). The hybrid returns the shorter of ACO's best path and \(P_1\), so \(L\le L(P_1)\). Every returned path is a valid path, so \(L\ge L^*\).
+\end{proof}
+
+The bound holds for every combination of the other components, because the hint and the repair inside ACO only change what ACO does after the seed is built. It also holds if ACO finds nothing, because the polished seed is returned then. Our unit tests check the bound on random grids for all eight on and off settings of the three components, and check that with all components off the hybrid returns exactly what plain ACO returns.
+
+The proposition says less than it may seem to. If the goal cannot be reached, there is nothing to bound. If the seed search does not finish in time, no seed exists, and the hybrid has no bound. With \(w=1\) the seed is already optimal and ACO has nothing left to improve, so the bound says nothing new, and we need \(w>1\) to leave ACO room to work. Finally, the bound does not say that the answer gets better or reaches the optimum when ACO runs longer. A convergence proof exists for MAX--MIN ACO alone \cite{stutzle2002convergence}, but we have not shown that it still holds with our hint and repair.
+
+\subsection{Complexity}
+\label{sec:hybrid-complexity}
+
+Let \(V\) be the number of free cells, so the grid has at most \(8V\) moves. Table~\ref{tab:hybrid-cost} gives the cost of each part.
+
+\begin{table}[!ht]
+  \centering
+  \caption{Cost of each part of the hybrid. \(L\) is the number of steps in one ant walk.}
+  \label{tab:hybrid-cost}
+  \begin{tabular}{lll}
+    \toprule
+    Part & Time & Memory \\
+    \midrule
+    Distance map (Dijkstra) & \(O(V\log V)\) & \(O(V)\) \\
+    Weighted A* seed & \(O(V\log V)\) worst case & \(O(V)\) \\
+    One repair try (A*) & \(O(V\log V)\) worst case & \(O(V)\) \\
+    One ant walk & \(O(L)\) & \(O(L)\) \\
+    Pheromone and hint & set up in \(O(V)\) & \(8V\) and \(V\) values \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The distance map is an ordinary Dijkstra search with a binary heap. It is exact for our grid graph, because every move can be undone at the same cost, and its cost is the same order as one A* run on the whole map. In fact, the map is the perfect heuristic for A*: with it, A* expands about as many cells as the path has. So the map gives A* an exact heuristic, at the price of covering every cell that can reach the goal.
+
+The weighted A* seed has the same worst case as A*, but with \(w>1\) it expands far fewer cells in practice. One repair try is an A* search between two cells of the path, which is cheap when the cells are close and the area between them is open. A wall between them can force the search to go around, and the search is not limited by the number of steps between the cells, so the worst case of one try is a search over the whole map. Repair is called a fixed number of times per iteration and in polishing, so it adds a bounded number of such searches. An ant walk costs \(O(L)\), since each step looks at no more than eight neighbors, and ACO limits the number of steps in a walk.
+
+The preparation therefore costs \(O(V\log V)\) time, the same order as one A* run. After that, the work grows with the number of iterations, as in plain ACO, plus the repair calls. The extra memory is the pheromone array with \(8V\) values and the hint array with \(V\) values.
+
+\subsection{Choosing the parameters}
+\label{sec:hybrid-tuning}
+
+The hybrid adds five settings to those of ACO: the repair span \(M\), the number of polishing calls \(R\), the number of tries \(K\) per repair call, the seed weight \(w\), and the pheromone \(\tau_0\) on moves off the seed path (moves on the seed path get \(\tau_{\max}=1\)). We also test the lower pheromone limit \(\tau_{\min}\) of MAX--MIN ACO. In the base, \(\tau_{\min}=0.01\) and \(\tau_0=\tau_{\min}\), and when we lower \(\tau_{\min}\), \(\tau_0\) follows it.
+
+We chose the values on five tuning maps of \(512\times512\) cells that are not used in the main results: three random maps with 10, 20 and 30 percent walls, one map with 8 rooms, and one with 32 rooms. Each map has four cases of growing length (short, near, medium and long), with optimal lengths of about 14, 42, 200 and 400, and every case runs with 5 seeds, so each configuration has 100 runs. ACO's own settings stay fixed (\(\alpha=2\), \(\beta=8\), \(\rho=0.05\), 20 ants), so the hybrid and plain ACO differ only in the three components. The budget is 2{,}000 ant walks or 2 seconds, smaller than the final budget of 10{,}000 walks or 5 seconds, which keeps the many runs affordable.
+
+We start from a base configuration (\(M=30\), \(R=100\), \(K=3\), \(w=2\), \(\tau_0=\tau_{\min}=0.01\)) and change one setting at a time. For each setting we try a few values on both sides of the base. For \(M\) we added 120 and 240 after we saw the gap still falling at 60. For \(\tau_0\) and \(\tau_{\min}\) we tried one much larger or smaller value, to check whether they matter at all. Table~\ref{tab:hybrid-tuning} lists, for each configuration, the number of solved runs, the mean gap over the solved runs (the percentage above the optimal length from A*, defined in Section~\ref{sec:p5-results}), the number of runs that reach the optimum, and the mean number of expanded nodes.
+
+{\tablefont\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lrrrr}
+    \caption{Tuning results, 100 runs per row. Each block changes one setting of the base configuration. The star marks the value in our final configuration. Nodes are in thousands. Plain ACO's gap is left out, because it covers only the 49 runs it solved. ACO itself expands no nodes.}\label{tab:hybrid-tuning} \\
+    \toprule
+    Setting & Solved & Mean gap (\%) & Optimal runs & Nodes (k) \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Setting & Solved & Mean gap (\%) & Optimal runs & Nodes (k) \\
+    \midrule
+    \endhead
+    \bottomrule
+    \endlastfoot
+    Plain ACO & 49/100 & -- & 36 & 0 \\
+    \midrule
+    Repair span $M$ \(= 10\) & 100/100 & 3.61 & 45 & 219 \\
+    Repair span $M$ \(= 30\) (base) & 100/100 & 2.10 & 48 & 230 \\
+    Repair span $M$ \(= 60\) & 100/100 & 1.46 & 49 & 251 \\
+    Repair span $M$ \(= 120\) $\star$ & 100/100 & 0.45 & 73 & 298 \\
+    Repair span $M$ \(= 240\) & 100/100 & 0.07 & 94 & 345 \\
+    \midrule
+    Polishing calls $R$ \(= 0\) & 100/100 & 3.87 & 47 & 221 \\
+    Polishing calls $R$ \(= 30\) & 100/100 & 2.35 & 48 & 224 \\
+    Polishing calls $R$ \(= 100\) (base) $\star$ & 100/100 & 2.10 & 48 & 230 \\
+    Polishing calls $R$ \(= 300\) & 100/100 & 2.00 & 48 & 247 \\
+    \midrule
+    Tries per call $K$ \(= 1\) & 100/100 & 2.38 & 48 & 220 \\
+    Tries per call $K$ \(= 3\) (base) $\star$ & 100/100 & 2.10 & 48 & 230 \\
+    Tries per call $K$ \(= 6\) & 100/100 & 2.01 & 48 & 244 \\
+    \midrule
+    Seed weight $w$ \(= 1.5\) & 100/100 & 1.87 & 48 & 230 \\
+    Seed weight $w$ \(= 2\) (base) $\star$ & 100/100 & 2.10 & 48 & 230 \\
+    Seed weight $w$ \(= 3\) & 100/100 & 2.21 & 48 & 230 \\
+    \midrule
+    Off-path pheromone $\tau_0$ \(= 0.01\) (base) $\star$ & 100/100 & 2.10 & 48 & 230 \\
+    Off-path pheromone $\tau_0$ \(= 0.1\) & 100/100 & 2.13 & 48 & 229 \\
+    \midrule
+    Minimum pheromone $\tau_{\min}$ \(= 0.0001\) & 100/100 & 2.10 & 48 & 230 \\
+    Minimum pheromone $\tau_{\min}$ \(= 0.01\) (base) $\star$ & 100/100 & 2.10 & 48 & 230 \\
+    \midrule
+    Combined: \(M = 120\), \(R = 300\), \(w = 1.5\) & 100/100 & 0.37 & 76 & 356 \\
+    Combined: \(M = 120\), \(R = 300\) & 100/100 & 0.32 & 78 & 355 \\
+\end{longtable}}
+
+All hybrid configurations solve every run, while plain ACO solves only 49 of 100. Plain ACO solves 25 of 25 runs on the short cases and 24 of 25 on the near cases, but none of the 25 runs on the medium cases and none of the 25 on the long cases. So with all three components on, the hybrid finds paths where plain ACO finds none, and the settings below only change how short those paths are.
+
+The repair span has the largest effect. A longer span lets one repair try cut a longer stretch of the path, and the mean gap falls from 3.61\% at \(M=10\) to 0.07\% at \(M=240\), while the number of expanded nodes grows from 219 thousand to 345 thousand. The gains shrink as the span grows. Going from 30 to 120 lowers the gap by 1.65 points for 30\% more nodes, and going from 120 to 240 lowers it by only 0.38 points for 16\% more. We took \(M=120\) as a compromise.
+
+The other settings matter less. Polishing helps most at the start, from a gap of 3.87\% with no polishing to 2.10\% at \(R=100\) and only 2.00\% at \(R=300\). More tries per call help in the same way, with 2.38\%, 2.10\% and 2.01\% for \(K=1\), 3 and 6. We keep \(R=100\) and \(K=3\), because larger values add nodes for a small gain. Combining \(M=120\) with \(R=300\) gives 0.32\% instead of 0.45\% but costs 57 thousand more nodes, so we did not adopt it.
+
+The seed weight has little effect once it is above 1, with a gap of 1.87\%, 2.10\% and 2.21\% for \(w=1.5\), 2 and 3. The setting \(w=1\) is not useful (Section~\ref{sec:hybrid-guarantee}), so we only compare \(w>1\). At \(M=30\), \(w=1.5\) is slightly better than \(w=2\), but with \(M=120\) and \(R=300\) it is slightly worse (0.37\% against 0.32\%). So we keep \(w=2\), which gives a looser bound (Proposition~\ref{prop:bound}) but leaves ACO room to work.
+
+Neither pheromone setting matters here, since raising \(\tau_0\) to 0.1, or lowering \(\tau_{\min}\) to \(10^{-4}\) (which lowers \(\tau_0\) too), changes the gap by 0.03 points at most, so we keep \(\tau_0=\tau_{\min}=0.01\).
+
+These choices come with three limits.
+\begin{itemize}
+  \item We changed one setting at a time, so we did not test how settings work together, apart from the two combined rows.
+  \item The tuning budget (2{,}000 walks or 2 seconds) is smaller than the final one (10{,}000 walks or 5 seconds), so the best values may differ there. A longer budget may, for example, favor a larger repair span. The ablation in Section~\ref{sec:hybrid-ablation} runs our chosen values at the final budget. The main benchmark in Section~\ref{sec:experiments} also uses our chosen values and the final budget.
+  \item The tuning set has only five maps.
+\end{itemize}
+The final values are therefore good choices for this setup, and we do not claim that they are the best possible.
+
+\subsection{Cost of each part}
+\label{sec:hybrid-profile}
+
+Section~\ref{sec:hybrid-complexity} shows how each cost grows, but not how large it is. We therefore timed each part, with our chosen settings, on nine cases: a short, a medium and a long case on each of the three maps of the ablation. Each time is the median of three runs on one machine, so other machines will give different times, but the relative sizes of the costs should stay similar. These plain timings differ from the profiler figures in Section~\ref{sec:experiments}, which are larger because the profiler adds overhead. Table~\ref{tab:hybrid-setup} lists the cases, together with the cost of plain A* on each, which is the reference for everything that follows. Plain A* finishes in less than a millisecond on the short cases, in 12 to 31 milliseconds on the medium cases, and in 77 to 219 milliseconds on the long cases, where it expands 21 to 52 thousand nodes.
+
+{\tablefont\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrrr}
+    \caption{The cases used to measure the cost. Each map has about 200 to 250 thousand free cells. The last two columns are for plain A* on the case.}\label{tab:hybrid-setup} \\
+    \toprule
+    Map & Case & Optimal length & Free cells & A* nodes (k) & A* time (ms) \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Map & Case & Optimal length & Free cells & A* nodes (k) & A* time (ms) \\
+    \midrule
+    \endhead
+    \bottomrule
+    \endlastfoot
+    random512-20-1 & short & 14.7 & 209{,}241 & 0.0 & 0.1 \\
+    random512-20-1 & medium & 203.5 & 209{,}241 & 3.8 & 12 \\
+    random512-20-1 & long & 403.3 & 209{,}241 & 21 & 77 \\
+    \midrule
+    8room\_001 & short & 12.7 & 206{,}738 & 0.0 & 0.1 \\
+    8room\_001 & medium & 201.4 & 206{,}738 & 5.4 & 19 \\
+    8room\_001 & long & 403.4 & 206{,}738 & 25 & 96 \\
+    \midrule
+    32room\_001 & short & 12.0 & 245{,}463 & 0.1 & 0.3 \\
+    32room\_001 & medium & 202.3 & 245{,}463 & 8.4 & 31 \\
+    32room\_001 & long & 400.3 & 245{,}463 & 52 & 219 \\
+\end{longtable}}
+
+Table~\ref{tab:hybrid-cost-measured} gives the cost of the three steps that run before ACO starts: the distance map, the weighted A* seed, and the polishing of the seed. For each step it lists the time (ms), the expanded nodes in thousands (k nodes, for the map and for polishing only), and the gap to the optimal length (gap, for the seed and for the polished path only).
+
+{\tablefont\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrrrrrr}
+    \caption{Cost of the preparation, measured on the cases of Table~\ref{tab:hybrid-setup}. The seed is the weighted A* path (weight 2). Polishing is 100 repair calls on the seed. Gaps are to the optimal length.}\label{tab:hybrid-cost-measured} \\
+    \toprule
+    & & \multicolumn{2}{c}{Distance map} & \multicolumn{2}{c}{Seed} & \multicolumn{3}{c}{Polishing} \\
+    \cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-9}
+    Map & Case & ms & k nodes & ms & gap (\%) & ms & k nodes & gap (\%) \\
+    \midrule
+    \endfirsthead
+    \toprule
+    & & \multicolumn{2}{c}{Distance map} & \multicolumn{2}{c}{Seed} & \multicolumn{3}{c}{Polishing} \\
+    \cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-9}
+    Map & Case & ms & k nodes & ms & gap (\%) & ms & k nodes & gap (\%) \\
+    \midrule
+    \endhead
+    \bottomrule
+    \endlastfoot
+    random512-20-1 & short & 484 & 209 & 0.1 & 4.0 & 7.3 & 1.7 & 0.0 \\
+    random512-20-1 & medium & 466 & 209 & 0.8 & 11.6 & 195 & 62 & 0.0 \\
+    random512-20-1 & long & 480 & 209 & 1.7 & 6.0 & 584 & 188 & 0.1 \\
+    \midrule
+    8room\_001 & short & 495 & 207 & 0.1 & 0.0 & 10 & 2.1 & 0.0 \\
+    8room\_001 & medium & 496 & 207 & 1.9 & 11.2 & 451 & 135 & 0.0 \\
+    8room\_001 & long & 512 & 207 & 4.0 & 11.5 & 523 & 158 & 0.0 \\
+    \midrule
+    32room\_001 & short & 628 & 245 & 0.2 & 6.9 & 12 & 2.9 & 0.0 \\
+    32room\_001 & medium & 654 & 245 & 2.8 & 6.1 & 528 & 146 & 0.0 \\
+    32room\_001 & long & 673 & 245 & 72 & 7.0 & 1297 & 345 & 0.0 \\
+\end{longtable}}
+
+The distance map is the first step. It takes 0.47 to 0.67 seconds in every case, because it visits all 207 to 245 thousand cells that can reach the goal. This is 3 to 6 times the time of plain A* on the long cases and 20 to 40 times on the medium cases, and on the short cases A* is almost instant, so the map is the largest cost of the hybrid there.
+
+The seed is the second step, and it is cheap. It takes 0.1 to 4 milliseconds in all cases but one (72 milliseconds on the long case of 32room\_001), and its path is 6 to 12\% longer than the optimum on the medium and long cases.
+
+Polishing is the third step, and it costs more than the seed. It takes 0.2 to 1.3 seconds on the medium and long cases, and on 32room\_001 it expands more nodes than the distance map. It also does the most for the path, because after 100 repair calls the seed is within 0.1\% of the optimum in every case.
+
+Taken together, the three steps take 1.0 to 2.0 seconds on the long cases, which leaves 3 to 4 seconds of the 5-second budget for ACO. They also leave ACO a path that is almost optimal, so on these cases the ablation in Section~\ref{sec:hybrid-ablation} has to show how much ACO adds to it.
+
+Once ACO runs, two more costs matter. In the same runs (not shown in a table), one ant walk takes about 1 millisecond and one repair call takes about 4.5 milliseconds, measured on the seed. A repair call therefore costs as much as four to five ant walks, and since ACO makes one call per iteration of 20 walks, repair adds about a fifth to the time of an iteration.
+
+\subsection{Ablation results}
+\label{sec:hybrid-ablation}
+
+The ablation asks which of the three components matters. We run plain ACO and every combination of the wall-aware hint (H), pheromone seeding (S) and A* repair (R) on the same cases and the same 30 seeds, with the settings from Section~\ref{sec:hybrid-tuning} and the final budget of 10{,}000 walks or 5 seconds. The cases are the nine cases of Section~\ref{sec:hybrid-profile}, so each variant has 270 runs, and 90 in each group of cases. With all three components off, the hybrid is plain ACO, and the two gave the same result in every run that ended on the walk limit. We add two variants, S flat and S+R flat, in which the pheromone gives the seed path the same level as every other move. They still keep the seed as a fallback and polish it when R is on, but the pheromone no longer points ACO to it, so they show whether the pheromone matters or only the seed path.
+
+Table~\ref{tab:ablation-summary} gives, for each variant and group of cases, the number of runs that found a path (solved) and the mean gap to the optimum over those runs.
+
+{\tablefont\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lrrrrrr}
+    \caption{Ablation results. For each variant and group of cases (90 runs each), the number of runs that found a path (solved) and the mean gap to the optimum over those runs. H is the wall-aware hint, S pheromone seeding and R A* repair; flat means the seed gives no pheromone contrast.}\label{tab:ablation-summary} \\
+    \toprule
+    & \multicolumn{2}{c}{Short} & \multicolumn{2}{c}{Medium} & \multicolumn{2}{c}{Long} \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+    Variant & Solved & Gap (\%) & Solved & Gap (\%) & Solved & Gap (\%) \\
+    \midrule
+    \endfirsthead
+    \toprule
+    & \multicolumn{2}{c}{Short} & \multicolumn{2}{c}{Medium} & \multicolumn{2}{c}{Long} \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+    Variant & Solved & Gap (\%) & Solved & Gap (\%) & Solved & Gap (\%) \\
+    \midrule
+    \endhead
+    \bottomrule
+    \endlastfoot
+    Plain ACO & 90 & 0.08 & 0 & -- & 0 & -- \\
+    H & 90 & 0.00 & 0 & -- & 0 & -- \\
+    S & 90 & 2.21 & 90 & 8.43 & 90 & 7.90 \\
+    R & 90 & 0.00 & 0 & -- & 0 & -- \\
+    H+S & 90 & 1.68 & 90 & 8.28 & 90 & 7.95 \\
+    H+R & 89 & 0.00 & 0 & -- & 0 & -- \\
+    S+R & 90 & 0.00 & 90 & 0.00 & 90 & 0.05 \\
+    H+S+R & 90 & 0.00 & 90 & 0.00 & 90 & 0.05 \\
+    S flat & 90 & 0.08 & 90 & 9.63 & 89 & 8.21 \\
+    S+R flat & 90 & 0.00 & 90 & 0.03 & 90 & 0.06 \\
+\end{longtable}}
+
+The first result is about finding a path at all. Plain ACO, H, R and H+R solve none of the 90 medium runs and none of the 90 long runs, so these components cannot help when ACO alone fails. Every variant with seeding solves all of them, except one long run of S flat.
+
+The second result is about the quality of the path. Seeding alone leaves a gap of 8 to 10\% on the medium and long cases, which is about the gap of the weighted A* seed itself (Table~\ref{tab:hybrid-cost-measured}), while seeding with repair brings the mean gap to 0.00\% on the medium cases and 0.05\% on the long cases. The hint makes no visible difference to either result.
+
+The third result is about the short cases, where plain ACO already does well, with a mean gap of 0.08\%. Here seeding alone makes the result worse, with a gap of 2.21\% for S and 1.68\% for H+S, and repair removes the harm.
+
+To see how much ACO itself adds, Table~\ref{tab:ablation-start} compares, for the variants with seeding, the gap of the path that ACO starts from (the seed, polished when R is on) with the gap of the final path, and counts the runs in which ACO found a shorter path than its start.
+
+{\tablefont\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lrrrrrrrrr}
+    \caption{Gap of the path that ACO starts from (the seed, polished when R is on) and of the final path, and the number of runs in which ACO found a shorter path than its start. Mean over the 90 runs of each group.}\label{tab:ablation-start} \\
+    \toprule
+    & \multicolumn{3}{c}{Short} & \multicolumn{3}{c}{Medium} & \multicolumn{3}{c}{Long} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+    Variant & Start & Final & Improved & Start & Final & Improved & Start & Final & Improved \\
+    \midrule
+    \endfirsthead
+    \toprule
+    & \multicolumn{3}{c}{Short} & \multicolumn{3}{c}{Medium} & \multicolumn{3}{c}{Long} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+    Variant & Start & Final & Improved & Start & Final & Improved & Start & Final & Improved \\
+    \midrule
+    \endhead
+    \bottomrule
+    \endlastfoot
+    S & 3.63 & 2.21 & 27 & 9.63 & 8.43 & 89 & 8.19 & 7.90 & 89 \\
+    H+S & 3.63 & 1.68 & 36 & 9.63 & 8.28 & 90 & 8.19 & 7.95 & 84 \\
+    S+R & 0.00 & 0.00 & 0 & 0.03 & 0.00 & 1 & 0.06 & 0.05 & 1 \\
+    H+S+R & 0.00 & 0.00 & 0 & 0.03 & 0.00 & 1 & 0.06 & 0.05 & 1 \\
+    S flat & 3.63 & 0.08 & 59 & 9.63 & 9.63 & 0 & 8.21 & 8.21 & 0 \\
+    S+R flat & 0.00 & 0.00 & 0 & 0.03 & 0.03 & 0 & 0.06 & 0.06 & 0 \\
+\end{longtable}}
+
+When repair is on, the path that ACO starts from is already within 0.06\% of the optimum in every group, and ACO finds a shorter one in only 1 of 90 runs on the medium cases, in 1 of 90 on the long cases, and in none on the short cases. When repair is off, ACO improves the seed in nearly every medium and long run, but the gain is small, from 9.63\% to 8.43\% on the medium cases and from 8.19\% to 7.90\% on the long cases. In the flat variants the gap does not change in any medium or long run, so this small gain comes from the ants following the pheromone of the seed.
+
+The short cases show the other side of this. The seed there is on average 3.63\% above the optimum, and with the pheromone of the seed, ACO improves on it in only 27 of 90 runs, so the mean gap stays at 2.21\%. S flat starts from the same seed but improves it in 59 of 90 runs and reaches 0.08\%, the same as plain ACO. So on the short cases, the pheromone of a seed that is too long holds the ants back, and repair removes the harm by making the seed optimal.
+
+Table~\ref{tab:ablation-tests} tests these differences on matched runs, which have the same case and the same seed and in which both variants found a path. A negative median difference means that the first variant has the shorter path.
+
+{\tablefont\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrrr}
+    \caption{Paired comparisons of the gap between two variants on matched runs where both found a path (Wilcoxon test, Holm-corrected p-values).}\label{tab:ablation-tests} \\
+    \toprule
+    Comparison & Cases & Pairs & Different & Median difference & p (Holm) \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Comparison & Cases & Pairs & Different & Median difference & p (Holm) \\
+    \midrule
+    \endhead
+    \bottomrule
+    \endlastfoot
+    S+R vs S & short & 90 & 33 & 0.000 & $<0.001$ \\
+    S+R vs S & medium & 90 & 90 & -9.829 & $<0.001$ \\
+    S+R vs S & long & 90 & 90 & -6.830 & $<0.001$ \\
+    H+S+R vs S+R & short & 90 & 0 & 0.000 & 1.000 \\
+    H+S+R vs S+R & medium & 90 & 0 & 0.000 & 1.000 \\
+    H+S+R vs S+R & long & 90 & 0 & 0.000 & 1.000 \\
+    H+S vs S & short & 90 & 27 & 0.000 & 1.000 \\
+    H+S vs S & medium & 90 & 80 & -0.204 & 0.600 \\
+    H+S vs S & long & 90 & 50 & 0.000 & 0.167 \\
+    S vs Plain ACO & short & 90 & 32 & 0.000 & $<0.001$ \\
+    H vs Plain ACO & short & 90 & 1 & 0.000 & 1.000 \\
+    R vs Plain ACO & short & 90 & 1 & 0.000 & 1.000 \\
+    S vs S flat & short & 90 & 32 & 0.000 & $<0.001$ \\
+    S vs S flat & medium & 90 & 89 & -1.231 & $<0.001$ \\
+    S vs S flat & long & 89 & 88 & -0.207 & $<0.001$ \\
+    S+R vs S+R flat & short & 90 & 0 & 0.000 & 1.000 \\
+    S+R vs S+R flat & medium & 90 & 1 & 0.000 & 1.000 \\
+    S+R vs S+R flat & long & 90 & 1 & 0.000 & 1.000 \\
+\end{longtable}}
+
+Adding repair to seeding shortens the path by a median of 9.8 points on the medium cases and 6.8 points on the long cases (\(p<0.001\)). Adding the hint on top of S+R changes none of the 90 runs in any group, and adding it on top of S changes the median gap by only 0.2 points on the medium cases (\(p=0.6\)). The pheromone of the seed matters a little when repair is off, since S has a lower median gap than S flat, by 1.2 points on the medium cases and 0.2 points on the long cases (\(p<0.001\)), and it hardly matters when repair is on. On the short cases, S differs from plain ACO in 32 of 90 runs (\(p<0.001\)).
+
+Figure~\ref{fig:ablation-gap} shows the same result as the spread of the gap in each group of cases, and Figure~\ref{fig:ablation-time} shows how the median gap changes during the run. The variants with repair start near the optimum, after the preparation has finished, and stay there, while the variants with seeding alone start higher and improve only slowly.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\linewidth]{hybrid_ablation_gap.pdf}
+  \caption{Gap to the optimum of the runs that found a path, for each variant and group of cases. A box covers the middle half of the runs and the orange line is the median. The variants that found no path are named in the panel.}
+  \label{fig:ablation-gap}
+\end{figure}
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\linewidth]{hybrid_ablation_time.pdf}
+  \caption{Median gap over time on the medium and long cases. A curve starts when more than half of the runs of a variant have a path.}
+  \label{fig:ablation-time}
+\end{figure}
+
+In summary, the hybrid works because of its A* parts. Seeding gives ACO a path to start from, and repair makes that path almost optimal before the ants run. ACO then rarely finds anything shorter. The main benchmark in Section~\ref{sec:experiments} agrees: its hybrid paths are mostly optimal from the first path on. The wall-aware hint did not matter in our runs, and it costs about half a second per run (Section~\ref{sec:hybrid-profile}).
