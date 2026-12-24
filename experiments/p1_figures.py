@@ -18,12 +18,20 @@ import math
 from collections.abc import Sequence
 from pathlib import Path
 
-from PIL import Image
+import matplotlib
 
-from src.algorithms import astar, jps
-from src.core import Grid, euclidean, octile, zero
-from src.core.movingai import load_map, load_scen
-from src.viz.draw import animate_trace, draw_path
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import Patch, Rectangle  # noqa: E402
+from matplotlib.ticker import MaxNLocator  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from src.algorithms import astar, jps  # noqa: E402
+from src.core import Grid, euclidean, octile, zero  # noqa: E402
+from src.core.movingai import load_map, load_scen  # noqa: E402
+from src.viz.draw import GOAL_COLOR, PATH_COLORS, START_COLOR, animate_trace, draw_path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -112,6 +120,268 @@ def corner_cutting(out: Path) -> None:
         show_explored=False,
     )
     print(f"corner_cutting: length {res.length:.3f}, steps {len(res.path) - 1}, expanded {res.nodes_expanded}")
+
+
+def path_symmetry(out: Path) -> None:
+    """Illustrate open-space path symmetry vs JPS canonical jump points (9x6 empty grid)."""
+    width, height = 9, 6
+    grid = Grid.from_strings(["." * width for _ in range(height)])
+    start, goal = (1, 4), (7, 1)
+
+    r_astar = astar.solve(grid, start, goal, heuristic=octile, record_trace=True)
+    r_jps = jps.solve(grid, start, goal, record_trace=True)
+    expected_len = 3.0 + 3.0 * math.sqrt(2.0)
+
+    assert math.isclose(r_jps.length, expected_len, abs_tol=1e-9), (
+        f"path_symmetry: expected JPS length {expected_len:.6f}, got {r_jps.length:.6f}"
+    )
+    assert math.isclose(r_astar.length, r_jps.length, abs_tol=1e-9), (
+        f"path_symmetry: expected A* length {r_jps.length:.6f}, got {r_astar.length:.6f}"
+    )
+    assert r_jps.trace == [(1, 4), (4, 1)], (
+        f"path_symmetry: unexpected JPS trace {r_jps.trace!r}"
+    )
+
+    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.2, 4.1), dpi=180)
+
+    for ax in (ax_l, ax_r):
+        ax.set_facecolor("white")
+        ax.set_xlim(0, width)
+        ax.set_ylim(height, 0)
+        ax.set_aspect("equal")
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.tick_params(axis="both", labelsize=8, colors="#444440")
+        for x_line in range(width + 1):
+            ax.axvline(x_line, color="#d3d1c7", linewidth=0.55, alpha=0.85, zorder=1.5)
+        for y_line in range(height + 1):
+            ax.axhline(y_line, color="#d3d1c7", linewidth=0.55, alpha=0.85, zorder=1.5)
+        for spine in ax.spines.values():
+            spine.set_edgecolor("#a8a69e")
+            spine.set_linewidth(0.8)
+
+    # --- Left panel: 20 equal-cost optimal paths inside the symmetric parallelogram ---
+    ax_l.set_title("(a) Path symmetry: 20 equal-cost optimal paths", fontsize=10.5, pad=8)
+
+    sym_cells = {(1 + k + m, 4 - k) for k in range(4) for m in range(4)}
+    for cx, cy in sym_cells:
+        ax_l.add_patch(
+            Rectangle((cx, cy), 1, 1, facecolor="#185FA5", alpha=0.12, edgecolor="none", zorder=1)
+        )
+
+    def centers(cells: Sequence[tuple[int, int]], offsets: Sequence[tuple[float, float]] | None = None):
+        if offsets is None:
+            return [c[0] + 0.5 for c in cells], [c[1] + 0.5 for c in cells]
+        return [c[0] + 0.5 + o[0] for c, o in zip(cells, offsets)], [
+            c[1] + 0.5 + o[1] for c, o in zip(cells, offsets)
+        ]
+
+    p_diag = [(1, 4), (2, 3), (3, 2), (4, 1), (5, 1), (6, 1), (7, 1)]
+    p_inter = [(1, 4), (2, 4), (3, 3), (4, 3), (5, 2), (6, 2), (7, 1)]
+    p_straight = [(1, 4), (2, 4), (3, 4), (4, 4), (5, 3), (6, 2), (7, 1)]
+
+    # Slight offsets only where Interleaved and Straight-first share an edge.
+    off_inter = [(0.0, -0.05), (0.0, -0.05), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (-0.04, -0.04), (-0.04, -0.04)]
+    off_straight = [(0.0, 0.06), (0.0, 0.06), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.04, 0.04), (0.04, 0.04)]
+
+    ax_l.plot(
+        *centers(p_straight, off_straight),
+        color=PATH_COLORS[1],
+        linestyle="-.",
+        linewidth=2.2,
+        solid_joinstyle="round",
+        zorder=3,
+        label="Straight then diag (len 7.243)",
+    )
+    ax_l.plot(
+        *centers(p_inter, off_inter),
+        color=PATH_COLORS[2],
+        linestyle="--",
+        linewidth=2.2,
+        solid_joinstyle="round",
+        zorder=4,
+        label="Interleaved (len 7.243)",
+    )
+    ax_l.plot(
+        *centers(p_diag),
+        color=PATH_COLORS[0],
+        linestyle="-",
+        linewidth=2.6,
+        solid_joinstyle="round",
+        zorder=5,
+        label="Diag then straight (len 7.243)",
+    )
+
+    ax_l.legend(
+        handles=[
+            Line2D([0], [0], color=PATH_COLORS[0], lw=2.6, ls="-", label="Diag then straight (len 7.243)"),
+            Line2D([0], [0], color=PATH_COLORS[2], lw=2.2, ls="--", label="Interleaved (len 7.243)"),
+            Line2D([0], [0], color=PATH_COLORS[1], lw=2.2, ls="-.", label="Straight then diag (len 7.243)"),
+            Patch(facecolor="#185FA5", alpha=0.20, edgecolor="none", label="Equal-$f$ optimal region (16 cells)"),
+        ],
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.14),
+        ncol=2,
+        fontsize=7.6,
+        frameon=False,
+        columnspacing=1.0,
+        handletextpad=0.5,
+    )
+
+    # --- Right panel: JPS canonical jump path (2 jump points expanded) ---
+    ax_r.set_title("(b) JPS canonical path: 2 jump points expanded", fontsize=10.5, pad=8)
+
+    for cx, cy in r_jps.trace:
+        ax_r.add_patch(
+            Rectangle((cx, cy), 1, 1, facecolor=PATH_COLORS[0], alpha=0.22, edgecolor="none", zorder=1)
+        )
+
+    # Failed orthogonal probe scans launched from intermediate diagonal steps (2,3) and (3,2)
+    probe_kw = dict(arrowstyle="-|>", color="#7a7a75", linestyle=":", linewidth=1.15, mutation_scale=8, zorder=2)
+    for px, py in ((2, 3), (3, 2)):
+        ax_r.annotate("", xy=(width - 0.12, py + 0.5), xytext=(px + 0.5, py + 0.5), arrowprops=probe_kw)
+        ax_r.annotate("", xy=(px + 0.5, 0.12), xytext=(px + 0.5, py + 0.5), arrowprops=probe_kw)
+    # Failed upward scan from jump point (4, 1)
+    ax_r.annotate("", xy=(4.5, 0.12), xytext=(4.5, 1.5), arrowprops=probe_kw)
+
+    # Successful horizontal sub-jump from (4, 1) finding goal G (drawn slightly below the jump arrow)
+    ax_r.annotate(
+        "",
+        xy=(7.35, 1.78),
+        xytext=(4.5, 1.78),
+        arrowprops=dict(arrowstyle="-|>", color="#185FA5", linestyle="--", linewidth=1.5, mutation_scale=9, zorder=3),
+    )
+    ax_r.text(
+        5.95,
+        2.12,
+        "scan finds G",
+        fontsize=7.3,
+        color="#185FA5",
+        ha="center",
+        va="center",
+        bbox=dict(facecolor="white", alpha=0.88, edgecolor="none", pad=1.0),
+        zorder=5,
+    )
+
+    # Canonical JPS jump arrows
+    jump_kw = dict(
+        arrowstyle="-|>",
+        color=PATH_COLORS[0],
+        linewidth=2.7,
+        mutation_scale=13,
+        shrinkA=9,
+        shrinkB=9,
+        zorder=5,
+    )
+    ax_r.annotate("", xy=(4.5, 1.5), xytext=(1.5, 4.5), arrowprops=jump_kw)
+    ax_r.annotate("", xy=(7.5, 1.5), xytext=(4.5, 1.5), arrowprops=jump_kw)
+
+    ax_r.text(
+        2.58,
+        2.78,
+        "diagonal jump",
+        fontsize=7.8,
+        color=PATH_COLORS[0],
+        fontweight="bold",
+        rotation=45,
+        ha="center",
+        va="center",
+        bbox=dict(facecolor="white", alpha=0.85, edgecolor="none", pad=1.2),
+        zorder=6,
+    )
+    ax_r.text(
+        6.0,
+        0.95,
+        "straight jump",
+        fontsize=7.8,
+        color=PATH_COLORS[0],
+        fontweight="bold",
+        ha="center",
+        va="center",
+        bbox=dict(facecolor="white", alpha=0.85, edgecolor="none", pad=1.2),
+        zorder=6,
+    )
+
+    # Intermediate jump-point diamond marker + label
+    ax_r.scatter(
+        [4.5],
+        [1.5],
+        marker="D",
+        s=125,
+        facecolor=PATH_COLORS[0],
+        edgecolor="white",
+        linewidth=1.2,
+        zorder=6,
+    )
+    ax_r.annotate(
+        "JP (4, 1)",
+        xy=(4.36, 1.38),
+        xytext=(3.28, 0.78),
+        fontsize=7.6,
+        fontweight="bold",
+        color="#2c2c2a",
+        ha="center",
+        va="center",
+        bbox=dict(facecolor="white", alpha=0.98, edgecolor="#d3d1c7", linewidth=0.6, boxstyle="round,pad=0.2"),
+        arrowprops=dict(arrowstyle="-", color="#7a7a75", linewidth=0.8),
+        zorder=7,
+    )
+
+    ax_r.legend(
+        handles=[
+            Line2D([0], [0], color=PATH_COLORS[0], lw=2.6, ls="-", label="JPS jump segment"),
+            Line2D([0], [0], marker="D", color="none", markerfacecolor=PATH_COLORS[0],
+                   markeredgecolor="white", markersize=7.5, label="Expanded jump point"),
+            Line2D([0], [0], color="#7a7a75", lw=1.2, ls=":", label="Failed orthogonal scan"),
+            Line2D([0], [0], color="#185FA5", lw=1.5, ls="--", label="Scan discovering goal"),
+        ],
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.14),
+        ncol=2,
+        fontsize=7.6,
+        frameon=False,
+        columnspacing=1.0,
+        handletextpad=0.5,
+    )
+
+    # Shared S and G markers on both panels
+    for ax in (ax_l, ax_r):
+        for cell, color, text in ((start, START_COLOR, "S"), (goal, GOAL_COLOR, "G")):
+            ax.scatter(
+                [cell[0] + 0.5],
+                [cell[1] + 0.5],
+                s=190,
+                color=color,
+                edgecolors="white",
+                linewidths=1.1,
+                zorder=7,
+            )
+            ax.text(
+                cell[0] + 0.5,
+                cell[1] + 0.5,
+                text,
+                color="white",
+                fontsize=8.5,
+                ha="center",
+                va="center",
+                fontweight="bold",
+                zorder=8,
+            )
+
+    fig.tight_layout()
+    fig.subplots_adjust(bottom=0.24, wspace=0.14)
+    pdf_path = out / "path_symmetry.pdf"
+    png_path = out / "path_symmetry.png"
+    fig.savefig(pdf_path, bbox_inches="tight")
+    fig.savefig(png_path, bbox_inches="tight")
+    plt.close(fig)
+
+    print(
+        f"path_symmetry: length {r_jps.length:.3f}, "
+        f"astar_expanded={r_astar.nodes_expanded}, "
+        f"jps_expanded={r_jps.nodes_expanded}, "
+        f"jps_trace={r_jps.trace}"
+    )
 
 
 def heuristic_ablation(out: Path, video: Path, ext: str, make_video: bool) -> None:
@@ -403,6 +673,7 @@ def main() -> None:
 
     make_video = not args.no_video
     corner_cutting(args.out)
+    path_symmetry(args.out)
     heuristic_ablation(args.out, args.video, args.format, make_video)
     arena(args.out, args.video, args.format, make_video)
     rooms(args.out, args.video, args.format, make_video)
