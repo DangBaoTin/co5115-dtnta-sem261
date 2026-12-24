@@ -1,0 +1,598 @@
+% A*, Weighted A*, and JPS analysis (Owner: P1). Included from 04_algorithm_analysis.tex.
+\subsection{Correctness and Optimality Guarantees of A*, Weighted A*, and JPS}
+\label{sec:astar-correctness}
+
+Throughout this subsection, \(G = (V, E, c)\) is the finite 8-connected grid
+graph without corner cutting (Definition~\ref{def:grid-graph}), with strictly
+positive step costs \(c(u, v) \in \{1, \sqrt{2}\}\) and bounded vertex degree
+\(\deg(u) \le 8\).
+For any cell \(u \in V\), let \(g^*(u)\) denote the true shortest-path
+distance from \(s_{\mathrm{start}}\) to \(u\) in \(G\), and let \(h^*(u)\)
+denote the true shortest-path distance from \(u\) to \(s_{\mathrm{goal}}\) in
+\(G\), with \(L_{A^*} = g^*(s_{\mathrm{goal}}) = h^*(s_{\mathrm{start}})\)
+(or \(+\infty\) if \(s_{\mathrm{goal}}\) is unreachable).
+
+\paragraph{Loop invariant, termination, and completeness.}
+
+\begin{lemma}[Path-Validity Invariant]
+\label{lem:astar-inv}
+At every iteration of the \textbf{while} loop in Algorithm~\ref{alg:astar}
+(\textsc{WeightedAStar}), every cell \(u \in V\) with finite
+\(g(u) < \infty\) satisfies:
+\begin{enumerate}
+    \item following \(\mathit{parent}\) pointers backward from \(u\) terminates
+    at \(s_{\mathrm{start}}\) and yields a valid path
+    \(P_u = (s_{\mathrm{start}}, \dots, u)\) in \(G\) of exact length \(g(u)\),
+    hence \(g(u) \ge g^*(u)\); and
+    \item once \(u \in \mathit{CLOSED}\), neither \(g(u)\) nor
+    \(\mathit{parent}(u)\) is modified again.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on the relaxations executed by
+Algorithm~\ref{alg:astar}.
+Initially, only \(s_{\mathrm{start}}\) has finite
+\(g(s_{\mathrm{start}}) = 0\) (corresponding to the trivial path
+\((s_{\mathrm{start}})\) of length \(0\)) and \(\mathit{CLOSED} = \emptyset\),
+so (1) and (2) hold.
+When a cell \(u\) is popped and added to \(\mathit{CLOSED}\) (Line~11),
+Line~13 skips all neighbors already in \(\mathit{CLOSED}\), immediately
+preserving (2).
+For any neighbor \(v \notin \mathit{CLOSED}\), \(\mathrm{Neighbours}_8(u)\)
+yields only legal edges \(\{u, v\} \in E\) with cost \(c(u, v) > 0\).
+Whenever Line~15 updates \(g(v) \gets g(u) + c(u, v) < g_{\mathrm{old}}(v)\),
+the new path \(P_u \circ v\) cannot contain \(v\) as an earlier
+vertex---otherwise the subpath of \(P_u\) from \(v\) to \(u\) would have
+strictly positive weight, implying
+\(g_{\mathrm{old}}(v) \le g(u) < g(u) + c(u, v)\), a contradiction.
+Hence \(\mathit{parent}\) remains acyclic and rooted at
+\(s_{\mathrm{start}}\), and \(g(v) = L(P_u) + c(u, v) \ge g^*(v)\).
+\end{proof}
+
+\begin{theorem}[Termination and Completeness of Weighted A*]
+\label{thm:astar-term}
+On any finite grid graph \(G\), with no binding time limit
+(\(T_{\max} = \infty\)), any weight \(w \ge 0\), and any finite non-negative
+heuristic \(h\), Algorithm~\ref{alg:astar} terminates after at most \(\abs{V}\)
+expansions and at most \(8\abs{V} + 1\) heap extractions.
+It returns a valid \(s_{\mathrm{start}}\)--\(s_{\mathrm{goal}}\) path of
+length \(g(s_{\mathrm{goal}})\) if and only if \(s_{\mathrm{goal}}\) is
+reachable from \(s_{\mathrm{start}}\) in \(G\), and returns
+\code{no\_solution} otherwise.
+\end{theorem}
+
+\begin{proof}
+\emph{Termination.} Line~9 discards any popped vertex already in
+\(\mathit{CLOSED}\), and Line~11 inserts each expanded vertex into
+\(\mathit{CLOSED}\), so each \(u \in V\) is expanded at most once.
+Because \(\deg(u) \le 8\), each expansion pushes at most \(8\) tuples onto
+\(\mathit{OPEN}\).
+Together with the initial push of \(s_{\mathrm{start}}\), at most
+\(8\abs{V} + 1\) entries are ever pushed onto \(\mathit{OPEN}\), bounding the
+\textbf{while} loop to at most \(8\abs{V} + 1\) iterations.
+
+\emph{Soundness.} If \(s_{\mathrm{goal}}\) is unreachable from
+\(s_{\mathrm{start}}\), no valid path exists, so by Lemma~\ref{lem:astar-inv}
+\(s_{\mathrm{goal}}\) never obtains a finite \(g\)-value and is never pushed
+onto \(\mathit{OPEN}\); the loop exits with \code{no\_solution}.
+
+\emph{Completeness.} Suppose \(s_{\mathrm{goal}}\) is reachable via a valid
+path \((v_0, v_1, \dots, v_k)\) with \(v_0 = s_{\mathrm{start}}\) and
+\(v_k = s_{\mathrm{goal}}\), yet Algorithm~\ref{alg:astar} returns
+\code{no\_solution} (so \(\mathit{OPEN}\) empties without returning on
+Line~10).
+Since \(v_0\) is pushed initially and \(\mathit{OPEN}\) empties, \(v_0\) must
+enter \(\mathit{CLOSED}\).
+Let \(v_i\) (\(1 \le i \le k\)) be the first vertex on the path that never
+enters \(\mathit{CLOSED}\).
+Then \(v_{i-1} \in \mathit{CLOSED}\).
+When \(v_{i-1}\) was expanded,
+\(v_i \in \mathrm{Neighbours}_8(v_{i-1}) \setminus \mathit{CLOSED}\) either
+already had a finite \(g(v_i)\) (and thus had already been pushed onto
+\(\mathit{OPEN}\)) or was relaxed for the first time with finite
+\(g_{\mathrm{cand}} < \infty\) and pushed onto \(\mathit{OPEN}\).
+Because \(\mathit{OPEN}\) eventually empties, \(v_i\) must be popped---either
+returning on Line~10 if \(v_i = s_{\mathrm{goal}}\) or entering
+\(\mathit{CLOSED}\) on Line~11, a contradiction.
+Path validity and exact length follow from Lemma~\ref{lem:astar-inv}.
+\end{proof}
+
+\paragraph{Admissibility, consistency, and heuristic dominance.}
+
+\begin{definition}[Admissibility and Consistency]
+\label{def:admissible-consistent}
+A heuristic \(h : V \to \R_{\ge 0}\) with \(h(s_{\mathrm{goal}}) = 0\) is:
+\begin{itemize}
+    \item \emph{admissible} if \(h(u) \le h^*(u)\) for all \(u \in V\); and
+    \item \emph{consistent} (monotone) if \(h(u) \le c(u, v) + h(v)\) for
+    every edge \(\{u, v\} \in E\).
+\end{itemize}
+\end{definition}
+
+\begin{proposition}[Consistency Implies Admissibility]
+\label{prop:cons-implies-adm}
+Every consistent heuristic \(h\) on \(G\) is admissible.
+\end{proposition}
+
+\begin{proof}
+Let \(P^* = (u = v_0, v_1, \dots, v_k = s_{\mathrm{goal}})\) be any shortest
+path from \(u\) to \(s_{\mathrm{goal}}\) in \(G\).
+Summing \(h(v_i) \le c(v_i, v_{i+1}) + h(v_{i+1})\) for
+\(i = 0, \dots, k - 1\) telescopes to
+\[
+    h(u) \le \sum_{i=0}^{k-1} c(v_i, v_{i+1}) + h(s_{\mathrm{goal}})
+    = h^*(u) + 0 = h^*(u). \qedhere
+\]
+\end{proof}
+
+\begin{proposition}[Consistency and Dominance of Zero, Euclidean, and Octile]
+\label{prop:heuristics-cons}
+On the 8-connected grid graph \(G\), all three heuristics in
+Table~\ref{tab:heuristics} (\code{zero}, \code{euclidean}, \code{octile}) are
+consistent (hence admissible) and satisfy the pointwise dominance hierarchy
+\[
+    0 = h_{\mathrm{zero}}(u) \le h_{\mathrm{euc}}(u) \le h_{\mathrm{oct}}(u) \le h^*(u)
+    \qquad \forall u \in V.
+\]
+\end{proposition}
+
+\begin{proof}
+All three satisfy \(h(s_{\mathrm{goal}}) = 0\).
+Let \(\{u, v\} \in E\) be any legal grid edge.
+\begin{enumerate}
+    \item \textbf{Zero:} \(0 \le c(u, v) + 0\) holds trivially since
+    \(c(u, v) \ge 1 > 0\).
+    \item \textbf{Euclidean:} Every edge \(\{u, v\} \in E\) satisfies
+    \(\norm{u - v}_2 = c(u, v)\) (\(1\) for cardinal, \(\sqrt{2}\) for
+    diagonal). By the Euclidean triangle inequality in \(\R^2\),
+    \[
+        h_{\mathrm{euc}}(u) = \norm{u - s_{\mathrm{goal}}}_2
+        \le \norm{u - v}_2 + \norm{v - s_{\mathrm{goal}}}_2
+        = c(u, v) + h_{\mathrm{euc}}(v).
+    \]
+    \item \textbf{Octile:}
+    \(h_{\mathrm{oct}}(a, b) = \abs{\Delta x - \Delta y} + \sqrt{2}\,\min(\Delta x, \Delta y)\)
+    is the exact shortest-path metric on the obstacle-free infinite
+    8-connected grid \(G_{\mathrm{free}}\).
+    Because every edge \(\{u, v\} \in E\) is also an edge of
+    \(G_{\mathrm{free}}\) with identical weight \(c(u, v)\), the metric
+    triangle inequality on \(G_{\mathrm{free}}\) yields
+    \[
+        h_{\mathrm{oct}}(u, s_{\mathrm{goal}})
+        \le c(u, v) + h_{\mathrm{oct}}(v, s_{\mathrm{goal}}).
+    \]
+    Thus \(h_{\mathrm{oct}}\) is consistent, and
+    \(h_{\mathrm{oct}}(u) \le h^*(u)\) follows from
+    Proposition~\ref{prop:cons-implies-adm}.
+    \item \textbf{Pointwise dominance (\(h_{\mathrm{euc}} \le h_{\mathrm{oct}}\)):}
+    Let \(a = \max(\Delta x, \Delta y)\) and \(b = \min(\Delta x, \Delta y)\),
+    so \(a \ge b \ge 0\) and \(h_{\mathrm{oct}}(u) = a + (\sqrt{2} - 1)b\).
+    Comparing squares gives
+    \[
+        h_{\mathrm{oct}}(u)^2 - h_{\mathrm{euc}}(u)^2
+        = \bigl(a + (\sqrt{2} - 1)b\bigr)^2 - (a^2 + b^2)
+        = 2(\sqrt{2} - 1)b(a - b) \ge 0,
+    \]
+    since \(\sqrt{2} > 1\), \(b \ge 0\), and \(a \ge b\).
+    Taking square roots gives \(h_{\mathrm{euc}}(u) \le h_{\mathrm{oct}}(u)\),
+    with equality if and only if \(b = 0\) (axis-aligned) or \(a = b\)
+    (\(45^\circ\)-aligned). \qedhere
+\end{enumerate}
+\end{proof}
+
+\paragraph{Exact optimality of A* and \(w\)-suboptimality of Weighted A*.}
+Our implementation in \code{astar.py} never reopens cells once inserted into
+\(\mathit{CLOSED}\) (Line~13 of Algorithm~\ref{alg:astar}).
+When \(h\) is consistent, skipping re-expansion preserves \emph{exact}
+optimality for \(w = 1\)~\cite{hart1968formal} and still guarantees the
+\emph{\(w\)-suboptimality bound} for every \(w > 1\)~\cite{pohl1970heuristic}.
+We prove the general \(w \ge 1\) bound directly, from which exact A*
+optimality follows immediately as the \(w = 1\) case.
+
+\begin{lemma}[Bounded-\(g\) Upon Expansion Without Re-Opening]
+\label{lem:wastar-bound}
+Let \(w \ge 1\) and let \(h\) be a consistent heuristic on \(G\).
+At the moment any cell \(u \in V \setminus \mathit{CLOSED}\) is extracted by
+\(\mathrm{PopMin}(\mathit{OPEN})\) in Algorithm~\ref{alg:astar}, its path cost
+satisfies
+\[
+    g(u) \le w \cdot g^*(u).
+\]
+In particular, for standard A* (\(w = 1\)), \(g(u) = g^*(u)\) upon extraction,
+so no closed cell can ever be improved by a later relaxation.
+\end{lemma}
+
+\begin{proof}
+Suppose for contradiction that some popped vertex violates the bound, and let
+\(u\) be the \emph{first} vertex popped from \(\mathit{OPEN}\) (with
+\(u \notin \mathit{CLOSED}\)) such that \(g(u) > w \cdot g^*(u)\).
+Let \(P^* = (s_{\mathrm{start}} = v_0, v_1, \dots, v_m = u)\) be a shortest
+path from \(s_{\mathrm{start}}\) to \(u\) in \(G\).
+
+Since \(g(v_0) = 0 = w \cdot g^*(v_0)\), we must have \(u \neq v_0\); moreover,
+\(v_0\) was popped at the very first iteration and is already in
+\(\mathit{CLOSED}\), whereas \(v_m = u \notin \mathit{CLOSED}\).
+Let \(v_k\) (\(1 \le k \le m\)) be the \emph{first} vertex along \(P^*\) that
+is not yet in \(\mathit{CLOSED}\) when \(u\) is popped.
+Then its predecessor \(v_{k-1}\) is already in \(\mathit{CLOSED}\) (expanded
+strictly earlier than \(u\)).
+By the minimality of \(u\), \(v_{k-1}\) satisfied
+\(g(v_{k-1}) \le w \cdot g^*(v_{k-1})\) when expanded.
+
+When \(v_{k-1}\) was expanded, edge \(\{v_{k-1}, v_k\}\) was relaxed
+(Lines~14--18). Using \(w \ge 1\) and \(c(v_{k-1}, v_k) > 0\), we obtain
+\[
+    g(v_k) \le g(v_{k-1}) + c(v_{k-1}, v_k)
+    \le w \cdot g^*(v_{k-1}) + w \cdot c(v_{k-1}, v_k)
+    = w \cdot g^*(v_k).
+\]
+(If \(v_k = u\), this immediately contradicts \(g(u) > w \cdot g^*(u)\).)
+Furthermore, because Algorithm~\ref{alg:astar} pushes a fresh priority tuple
+onto \(\mathit{OPEN}\) whenever \(g(v_k)\) decreases and
+\(v_k \notin \mathit{CLOSED}\), \(\mathit{OPEN}\) currently contains an entry
+for \(v_k\) with key \(f_w(v_k) = g(v_k) + w \cdot h(v_k)\).
+
+Applying the consistency inequality
+\(h(v_i) \le c(v_i, v_{i+1}) + h(v_{i+1})\) telescopically along the remaining
+suffix \((v_k, \dots, v_m = u)\) of \(P^*\) gives
+\[
+    h(v_k) \le \sum_{i=k}^{m-1} c(v_i, v_{i+1}) + h(u)
+    = \bigl(g^*(u) - g^*(v_k)\bigr) + h(u).
+\]
+Multiplying by \(w \ge 1\) and adding \(g(v_k) \le w \cdot g^*(v_k)\) yields
+\begin{align*}
+    f_w(v_k) &= g(v_k) + w \cdot h(v_k) \\
+             &\le w \cdot g^*(v_k) + w\bigl(g^*(u) - g^*(v_k)\bigr) + w \cdot h(u) \\
+             &= w \cdot g^*(u) + w \cdot h(u) \\
+             &< g(u) + w \cdot h(u) = f_w(u),
+\end{align*}
+where the strict inequality uses \(g(u) > w \cdot g^*(u)\).
+Thus \(\mathit{OPEN}\) contained an entry for \(v_k\) with strictly smaller
+priority than \(u\), contradicting that \(\mathrm{PopMin}(\mathit{OPEN})\)
+extracted \(u\).
+
+Finally, when \(w = 1\), combining \(g(u) \le g^*(u)\) with
+\(g(u) \ge g^*(u)\) (Lemma~\ref{lem:astar-inv}) gives \(g(u) = g^*(u)\) at
+expansion time; hence skipping \(v \in \mathit{CLOSED}\) on Line~13 never
+discards an optimal update.
+\end{proof}
+
+\begin{theorem}[Optimality of A* and \(w\)-Suboptimality of Weighted A*]
+\label{thm:astar-opt}
+Suppose \(h\) is consistent on \(G\) (in particular, any of \code{zero},
+\code{euclidean}, or \code{octile}) and \(s_{\mathrm{goal}}\) is reachable
+from \(s_{\mathrm{start}}\). Then:
+\begin{enumerate}
+    \item \textbf{Standard A* (\(w = 1\)):} Algorithm~\ref{alg:astar} returns
+    an exact optimal 8-connected path of length
+    \(L_{A^*} = g^*(s_{\mathrm{goal}})\).
+    \item \textbf{Weighted A* (\(w > 1\)):} Algorithm~\ref{alg:astar} (without
+    re-opening closed cells) returns a valid 8-connected path of length at most
+    \(w \cdot L_{A^*}\).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By Theorem~\ref{thm:astar-term}, Algorithm~\ref{alg:astar} eventually extracts
+\(u = s_{\mathrm{goal}} \notin \mathit{CLOSED}\) on Line~10 and returns a valid
+path of length \(g(s_{\mathrm{goal}})\) (Lemma~\ref{lem:astar-inv}).
+Applying Lemma~\ref{lem:wastar-bound} to \(u = s_{\mathrm{goal}}\) gives
+\(g(s_{\mathrm{goal}}) = g^*(s_{\mathrm{goal}}) = L_{A^*}\) for \(w = 1\),
+and \(g(s_{\mathrm{goal}}) \le w \cdot g^*(s_{\mathrm{goal}}) = w \cdot L_{A^*}\)
+for \(w > 1\).
+\end{proof}
+
+\begin{remark}[Heuristic Dominance and Expansion Efficiency]
+\label{rem:heur-dom}
+For standard A* (\(w = 1\)) with a consistent heuristic,
+Lemma~\ref{lem:wastar-bound} implies that every cell \(u\) expanded before
+\(s_{\mathrm{goal}}\) satisfies
+\(g^*(u) + h(u) = f_1(u) \le f_1(s_{\mathrm{goal}}) = L_{A^*}\).
+Consequently, if two consistent heuristics satisfy \(h_1(u) \le h_2(u)\) for
+all \(u \in V\)---as in \(h_{\mathrm{zero}} \le h_{\mathrm{euc}} \le h_{\mathrm{oct}}\)
+(Proposition~\ref{prop:heuristics-cons})---then every cell strictly inside
+\(h_2\)'s search contour (\(g^*(u) + h_2(u) < L_{A^*}\)) must also be expanded
+under \(h_1\)~\cite{hart1968formal}.
+Up to tie-breaking on the boundary \(f_1(u) = L_{A^*}\), \code{octile} never
+expands more cells than \code{euclidean}, which in turn expands far fewer
+cells than Dijkstra (\code{zero}).
+\end{remark}
+
+\paragraph{Optimality preservation of Jump Point Search (JPS).}
+
+\begin{theorem}[Completeness and Exact Optimality of JPS on \(G\)]
+\label{thm:jps-opt}
+On the finite 8-connected grid graph \(G\) without corner cutting
+(Definition~\ref{def:grid-graph}), Algorithm~\ref{alg:jps} (\textsc{JPS} with
+\(h_{\mathrm{oct}}\)) terminates on every instance, returns \code{no\_solution}
+if and only if \(s_{\mathrm{goal}}\) is unreachable, and returns an exact
+optimal 8-connected path of length \(L_{\mathrm{JPS}} = L_{A^*}\) whenever a
+path exists.
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Following Harabor and Grastien~\cite{harabor2011online,harabor2014improving},
+we reduce Algorithm~\ref{alg:jps} to standard A* over an implicit jump-point
+graph \(G_{\mathrm{JP}} = (V_{\mathrm{JP}}, E_{\mathrm{JP}}, c_{\mathrm{JP}})\)
+whose directed macro-edges \((u, u')\) correspond to calls
+\(u' = \Call{Jump}{u, \vec{d}, s_{\mathrm{goal}}}\):
+\begin{enumerate}
+    \item \emph{Validity and consistency on \(G_{\mathrm{JP}}\):} Every
+    macro-edge \((u, u')\) traces \(k \ge 1\) legal 1-step transitions in \(G\)
+    (Line~4 of \textsc{Jump} checks both adjacent orthogonal cells at every
+    diagonal step, enforcing Definition~\ref{def:grid-graph}'s
+    no-corner-cutting rule), so \(\mathrm{UnrollPath}\) reconstructs a valid
+    1-step path in \(G\) of exact length \(g(s_{\mathrm{goal}})\).
+    Summing \(h_{\mathrm{oct}}(v_i) \le c(v_i, v_{i+1}) + h_{\mathrm{oct}}(v_{i+1})\)
+    over those \(k\) steps shows
+    \(h_{\mathrm{oct}}(u) \le k \cdot c_{\vec{d}} + h_{\mathrm{oct}}(u')\),
+    so \(h_{\mathrm{oct}}\) remains consistent on \(G_{\mathrm{JP}}\).
+    \item \emph{Canonical optimal path preservation:} Any optimal
+    \(s_{\mathrm{start}}\)--\(s_{\mathrm{goal}}\) path \(P^*\) in \(G\) can
+    be transformed without increasing its cost into a \emph{diagonal-first
+    canonical optimal path} \(P_{\mathrm{can}}^*\) by repeatedly replacing any
+    cardinal-then-diagonal pair of steps with the equivalent
+    diagonal-then-cardinal pair whenever obstacles do not forbid the swap.
+    Let \(s_{\mathrm{start}} = j_0, j_1, \dots, j_r = s_{\mathrm{goal}}\) be
+    the turning vertices along \(P_{\mathrm{can}}^*\).
+    After a cardinal segment ending at \(j_i \neq s_{\mathrm{goal}}\), the
+    turn at \(j_i\) cannot be swapped earlier only if an obstacle blocks the
+    diagonal bypass---which under strict no-corner-cutting occurs precisely
+    when a trailing lateral cell is blocked while the adjacent lateral cell is
+    free (i.e., \(j_i\) has a forced neighbor and is detected by
+    \code{jump\_horizontal} or \code{jump\_vertical}).
+    After a diagonal segment ending at \(j_i \neq s_{\mathrm{goal}}\),
+    \(P_{\mathrm{can}}^*\) transitions into a cardinal segment toward
+    \(j_{i+1}\); therefore the orthogonal cardinal scan launched from \(j_i\)
+    reaches \(j_{i+1}\), causing \code{jump\_diagonal} to return \(j_i\).
+    At every jump point \(j_i\), the outgoing direction toward \(j_{i+1}\) is
+    either natural or forced, so \(\mathrm{PrunedDirections}\) retains it.
+    Hence \((j_0, j_1, \dots, j_r)\) is a valid path in \(G_{\mathrm{JP}}\) of
+    exact length \(L_{A^*}\).
+    \item \emph{Termination and optimality:} Because
+    \(V_{\mathrm{JP}} \subseteq V\) is finite, macro-edge weights satisfy
+    \(c_{\mathrm{JP}} \ge 1\), and \(h_{\mathrm{oct}}\) is consistent on
+    \(G_{\mathrm{JP}}\), applying Theorems~\ref{thm:astar-term}
+    and~\ref{thm:astar-opt} to the outer A* loop of Algorithm~\ref{alg:jps}
+    guarantees termination, completeness, and exact optimal length
+    \(L_{\mathrm{JPS}} = L_{A^*}\). \qedhere
+\end{enumerate}
+\end{proof}
+
+All theoretical guarantees above are regression-tested in
+\code{tests/test\_astar.py} and \code{tests/test\_jps.py} against MovingAI
+\code{.scen} optima within \(10^{-6}\) tolerance and across seeded random
+grids.
+Table~\ref{tab:p1-guarantees} summarizes the guarantees for all P1 solvers.
+
+\begin{table}[!ht]
+    \centering
+    \caption{Summary of theoretical guarantees for the exact and
+    bounded-suboptimal heuristic search solvers on \(G\).}
+    \label{tab:p1-guarantees}
+    \tablefont
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}lp{3.4cm}p{2.4cm}p{3.0cm}l@{}}
+        \toprule
+        \textbf{Algorithm} & \textbf{Weight / Heuristic} & \textbf{Termination \& Completeness} & \textbf{Optimality Guarantee on \(G\)} & \textbf{Re-open?} \\
+        \midrule
+        Dijkstra & \(w = 0\) (or \(h_{\mathrm{zero}}\)) & Guaranteed (finite \(G\)) & Exact (\(L = L_{A^*}\)) & No \\
+        A* & \(w = 1\), consistent \(h\) (\code{euclidean}, \code{octile}) & Guaranteed (finite \(G\)) & Exact (\(L = L_{A^*}\)) & No \\
+        Weighted A* & \(w > 1\), consistent \(h\) (\code{octile}) & Guaranteed (finite \(G\)) & Bounded-suboptimal (\(L \le w \cdot L_{A^*}\)) & No (cons.\ \(h\)) \\
+        JPS & \(w = 1\), \(h_{\mathrm{oct}}\), strict no-corner-cutting & Guaranteed (finite \(G\)) & Exact (\(L = L_{A^*}\)) & No \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Time and Space Complexity Linked to Data Structures}
+\label{sec:astar-complexity}
+
+Let \(N = WH\) be the total number of cells in the input grid,
+\(\abs{V} \le N\) the number of walkable cells, and \(\abs{E} \le 4\abs{V}\)
+the number of undirected edges in \(G\) (Definition~\ref{def:grid-graph}).
+We derive the time and space bounds of A*, Weighted A*, and JPS directly from
+the data structures used in our implementation.
+
+\paragraph{Core data structures and operation costs.}
+All three solvers operate on the shared \code{Grid} representation
+(\code{src/core/grid.py}) and the same priority-queue/hash-table architecture
+(\code{src/algorithms/astar.py}, \code{src/algorithms/jps.py}), summarized in
+Table~\ref{tab:p1-ds}.
+
+\begin{table}[!ht]
+    \centering
+    \caption{Core data structures shared by A*, Weighted A*, and JPS and their
+    per-operation complexities.}
+    \label{tab:p1-ds}
+    \tablefont
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}p{3.0cm}p{3.7cm}p{4.1cm}p{3.2cm}@{}}
+        \toprule
+        \textbf{Data structure} & \textbf{Concrete implementation} & \textbf{Role} & \textbf{Cost / operation} \\
+        \midrule
+        Occupancy map (\code{Grid.\_walkable}) & Immutable \(H \times W\) \code{tuple[tuple[bool, ...], ...]} & Walkability checks (\code{is\_free}) and 8-neighbor generation (\code{neighbours}) & \(O(1)\) lookup; \(O(1)\) per cell (\(\le 8\) neighbors) \\
+        Priority queue (\code{open\_heap}) & Binary min-heap (\code{heapq}) of \code{(f, h, cell)} tuples & Extract min-\(f_w\) cell (\code{heappop}); insert relaxed states (\code{heappush}) & \(O(\log\abs{\mathit{OPEN}})\) worst-case push/pop \\
+        Closed set (\code{closed}) & Hash set (\code{set[Cell]}) & Prevent re-expansion and discard stale heap entries & \(O(1)\) expected lookup and insert \\
+        Cost \& parent maps (\code{g\_score}, \code{came\_from}) & Hash maps (\code{dict[Cell, float]}, \code{dict[Cell, Cell]}) & Store best known \(g(u)\) and parent pointer for path reconstruction & \(O(1)\) expected lookup and update \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Time and space complexity of A* and Weighted A*.}
+
+\begin{proposition}[Time and Space Complexity of Algorithm~\ref{alg:astar}]
+\label{prop:astar-complexity}
+For any weight \(w \ge 0\) and any \(O(1)\)-time heuristic (\code{zero},
+\code{euclidean}, or \code{octile}), Algorithm~\ref{alg:astar} runs in
+worst-case expected time
+\[
+    T_{A^*} = O\bigl((\abs{V} + \abs{E})\log\abs{V}\bigr)
+    = O(\abs{E}\log\abs{V}) = O(\abs{V}\log\abs{V}) = O(N\log N)
+\]
+and space \(S_{A^*} = O(WH) = O(N)\) (with search-state working memory
+\(O(\abs{V_{\mathrm{disc}}})\) proportional to the number of discovered cells).
+\end{proposition}
+
+\begin{proof}[Analysis]
+We sum the cost of every operation across the concrete data structures in
+Table~\ref{tab:p1-ds}:
+\begin{enumerate}
+    \item \emph{Bounded expansions and relaxations:} Because \code{closed}
+    prevents any cell from being expanded more than once (Lines~9 and~11 of
+    Algorithm~\ref{alg:astar}), at most \(\abs{V}\) cells are expanded.
+    Each call to \code{grid.neighbours(u)} checks 4 cardinal offsets and 4
+    diagonal no-corner-cutting conditions in \(O(1)\) time, yielding at most
+    \(\deg(u) \le 8\) neighbors.
+    Across the entire search, at most \(2\abs{E} \le 8\abs{V}\) directed edge
+    relaxations are performed.
+    \item \emph{Heap size under lazy deletion:} Python's \code{heapq} does not
+    support in-place decrease-key. Instead, whenever
+    \code{tentative\_g < g\_score[v]} (Line~15), Algorithm~\ref{alg:astar}
+    updates \code{g\_score[v]} and \code{came\_from[v]} in \(O(1)\) expected
+    time and pushes a new tuple onto \code{open\_heap}.
+    Because each of the at most \(2\abs{E}\) relaxations performs at most one
+    \code{heappush}, the total number of pushes---and hence the maximum heap
+    size \(\abs{\mathit{OPEN}}\)---is bounded by
+    \(1 + 2\abs{E} \le 8\abs{V} + 1 = O(\abs{V})\).
+    Each \code{heappush} and \code{heappop} therefore costs
+    \(O(\log(8\abs{V})) = O(\log\abs{V})\).
+    \item \emph{Amortized stale-entry disposal:} Every outdated entry left in
+    \code{open\_heap} by lazy deletion is popped at most once and immediately
+    skipped via \code{u in closed} in \(O(1)\) expected time.
+    Since total pops cannot exceed total pushes (\(1 + 2\abs{E}\)), total heap
+    work is \(O(\abs{E}\log\abs{V}) = O(\abs{V}\log\abs{V})\).
+    \item \emph{Heuristic evaluation, timeout checks, and reconstruction:}
+    Evaluating \(h_{\mathrm{zero}}\), \(h_{\mathrm{euc}}\), or
+    \(h_{\mathrm{oct}}\) costs \(O(1)\) arithmetic operations per push.
+    Polling \code{perf\_counter()} every 256 expansions adds
+    \(O(\abs{V}/256)\) calls.
+    Finally, \code{\_reconstruct\_path} follows at most \(\abs{V}\) parent
+    pointers and computes the path length with \code{math.fsum} in
+    \(O(\abs{V})\) time.
+    Summing all terms yields \(O(\abs{V}\log\abs{V}) = O(N\log N)\).
+    \item \emph{Space complexity:} Storing \code{Grid.\_walkable} requires
+    \(\Theta(WH) = \Theta(N)\) space. The search tables \code{g\_score},
+    \code{came\_from}, and \code{closed} store at most \(\abs{V}\) entries
+    each (\(O(\abs{V})\)), and \code{open\_heap} stores at most
+    \(8\abs{V} + 1\) tuples (\(O(\abs{V})\)), giving total space \(O(N)\).
+    \qedhere
+\end{enumerate}
+\end{proof}
+
+\paragraph{Binary heap with lazy deletion vs.\ Fibonacci heap.}
+In general dense graphs (\(\abs{E} = \Theta(\abs{V}^2)\)), a Fibonacci heap
+improves Dijkstra/A* from \(O(\abs{E}\log\abs{V})\) to
+\(O(\abs{E} + \abs{V}\log\abs{V})\).
+On an 8-connected grid, however, sparsity gives
+\(\abs{E} \le 4\abs{V} = O(\abs{V})\), so both heaps share the exact same
+asymptotic worst-case bound \(O(\abs{V}\log\abs{V})\).
+A binary min-heap (\code{heapq}) with lazy deletion avoids pointer-heavy node
+structures and decrease-key bookkeeping, offers superior cache locality in
+CPython's C-backed \code{heapq} array, and adds at most a small constant
+factor in duplicate heap entries.
+
+\paragraph{Effect of heuristic weight \(w > 1\).}
+Because Weighted A* uses the exact same loop and never reopens \code{closed},
+its worst-case asymptotic bounds remain \(O(N\log N)\) time and \(O(N)\) space.
+In practice, inflating \(h\) focuses the frontier sharply toward
+\(s_{\mathrm{goal}}\), dramatically lowering the realized number of expanded
+cells \(\abs{V_{\mathrm{exp}}} \ll \abs{V}\) (for instance, on the
+\(512 \times 512\) map \code{32room\_000}, increasing \(w\) from \(1.0\) to
+\(2.0\) cuts expansions from 94{,}422 to 7{,}466, a \(12.6\times\) reduction).
+
+\paragraph{Time and space complexity of Jump Point Search (JPS).}
+JPS alters \emph{where} time is spent rather than eliminating grid traversal
+altogether.
+Let \(J = \abs{V_{\mathrm{JP}}} \le \abs{V}\) be the number of jump points
+expanded during a query, and let \(S_{\mathrm{scan}}\) be the total number of
+raw grid walkability checks performed inside \code{jump\_horizontal},
+\code{jump\_vertical}, and \code{jump\_diagonal}.
+\begin{itemize}
+    \item \emph{Output-sensitive time decomposition:}
+    \[
+        T_{\mathrm{JPS}} = O(J\log J + S_{\mathrm{scan}}).
+    \]
+    Each expanded jump point calls \code{pruned\_directions} in \(O(1)\) time
+    (producing at most 3 outgoing directions on a diagonal arrival, 5 on a
+    cardinal arrival, or 8 at \(s_{\mathrm{start}}\)), so \code{open\_heap}
+    receives at most \(O(J)\) pushes and costs \(O(J\log J)\) total time.
+    Each cardinal scan inspects at most \(\max(W, H)\) cells before hitting a
+    wall, forced neighbor, or goal.
+    A diagonal scan takes at most \(\min(W, H)\) diagonal steps and launches
+    two orthogonal cardinal scans per step---visiting disjoint rows horizontally
+    and disjoint columns vertically, hence at most \(O(WH) = O(N)\) cells per
+    diagonal jump.
+    In the adversarial worst case across all \(J\) expansions, overlapping
+    orthogonal probes from distinct diagonal rays yield a theoretical
+    worst-case bound of \(O(J\log J + J \cdot N)\) (up to \(O(N^2)\) on
+    pathological grids), although on realistic maps \(S_{\mathrm{scan}}\) is
+    typically \(O(N)\) or smaller.
+    \item \emph{Why JPS is much faster in practice despite scanning:} Every
+    cell skipped during \textsc{Jump} performs only a tight array lookup
+    \code{walkable[y][x]} inside a \code{while} loop---with \emph{zero}
+    hash-table lookups, \emph{zero} heap pushes/pops, and \emph{zero} heuristic
+    evaluations---whereas A* pays full dictionary and \(O(\log\abs{V})\) heap
+    overhead on every visited cell.
+    On structured open or room-and-corridor maps where \(J \ll \abs{V}\),
+    collapsing the heap term from \(O(\abs{V}\log\abs{V})\) to \(O(J\log J)\)
+    produces order-of-magnitude speedups.
+    Conversely, on dense random obstacle fields, frequent obstacle corners
+    create many forced neighbors and short jumps, pushing \(J\) closer to
+    \(\abs{V}\) and narrowing the gain.
+    \item \emph{Space complexity:} Beyond the \(O(N)\) grid, \code{open\_heap},
+    \code{g\_score}, \code{came\_from}, and \code{closed} store only discovered
+    jump points (\(O(J) \subseteq O(\abs{V})\)), and our iterative jump loops
+    keep call-stack depth \(O(1)\) rather than \(O(\max(W, H))\).
+    Unrolling the final jump-point chain in \code{\_reconstruct\_path} takes
+    \(O(\abs{P}) \subseteq O(\abs{V})\) time and space.
+\end{itemize}
+
+\paragraph{Summary and alignment with empirical measurements.}
+Table~\ref{tab:p1-complexity} collects the asymptotic bounds alongside their
+practical bottlenecks. (Total space for all four solvers includes \(\Theta(N)\)
+for the shared \code{Grid} occupancy table.)
+
+\begin{table}[!ht]
+    \centering
+    \caption{Time and space complexity of A*, Weighted A*, and JPS linked to
+    data structures.}
+    \label{tab:p1-complexity}
+    \tablefont
+    \setlength{\tabcolsep}{4.5pt}
+    \begin{tabular}{@{}p{2.5cm}p{3.0cm}p{2.6cm}p{2.3cm}p{3.7cm}@{}}
+        \toprule
+        \textbf{Solver} & \textbf{Data structures} & \textbf{Time bound} & \textbf{Search space} & \textbf{Practical scaling} \\
+        \midrule
+        Dijkstra (\(w = 0\)) & \code{heapq} + \code{dict}/\code{set} & \(O(N\log N)\) & \(O(\abs{V})\) & Unfocused wavefront; expands nearly all reachable cells \\
+        A* (\(w = 1\), Octile) & \code{heapq} + \code{dict}/\code{set} & \(O(N\log N)\) & \(O(\abs{V_{\mathrm{disc}}})\) & \(O(s^2\log s)\) on \(s \times s\) maps; heap/hash overhead per cell \\
+        Weighted A* (\(w > 1\)) & \code{heapq} + \code{dict}/\code{set} & \(O(N\log N)\) & \(O(\abs{V_{\mathrm{disc}}})\) & Same worst-case bound; far smaller \(\abs{V_{\mathrm{disc}}}\) \\
+        JPS (iterative) & \code{heapq} + \code{dict}/\code{set} + array scan & \(O(J\log J + S_{\mathrm{scan}})\) & \(O(J)\) (+ \(O(1)\) stack) & Huge speedup when \(J \ll \abs{V}\); narrows on cluttered maps \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+These bounds align closely with the empirical measurements reported in
+Section~\ref{sec:experiments}:
+\begin{itemize}
+    \item \emph{Asymptotic scaling:} On a square \(s \times s\) grid
+    (\(N = s^2\)), Proposition~\ref{prop:astar-complexity} predicts
+    \(O(s^2\log s)\) growth for A*.
+    In the Berlin scaling benchmark (Table~\ref{tab:p5-scaling},
+    \(s \in \{256, 512, 1024\}\)), A* exhibits an empirical log--log slope of
+    \(b = 2.086\)---matching \(s^2\log s\)---while JPS grows more gently at
+    \(b = 1.762\).
+    By contrast, A* avoids the extra \(O(W + H)\) per-expansion line-of-sight
+    factor that drives Theta*'s worst-case bound up to \(O(s^3)\)
+    (Section~\ref{sec:theta-analysis}).
+    \item \emph{Topology-dependent JPS speedup:} Across the 126 main
+    \(512 \times 512\) cases (Table~\ref{tab:p5-main}), JPS reduces median heap
+    expansions from 7{,}125 to 33.5 on Rooms (\(9.04\times\) median wall-clock
+    speedup), compared with 4{,}362.5 down to 1{,}674 on cluttered Random maps
+    (\(1.55\times\) speedup), directly reflecting the
+    \(O(J\log J + S_{\mathrm{scan}})\) trade-off.
+    \item \emph{Memory footprint:} Median peak process working set across the
+    126 main cases is 39.71\,MiB for A* and 38.09\,MiB for JPS (confirming
+    JPS's smaller \(O(J)\) working memory), well below ACO (57.76\,MiB) and
+    Hybrid ACO--A* (92.79\,MiB).
+\end{itemize}
