@@ -1,0 +1,229 @@
+% Heuristic, Weight, and JPS ablation (Owner: P1). Included from 05_experiments.tex.
+\subsection{Heuristic, Weight, and Symmetry-Breaking Ablation}
+\label{sec:p1-ablation}
+
+While Section~\ref{sec:p5-results} compares five distinct algorithm families
+under fixed default settings, our theoretical analysis predicts three internal
+mechanisms governing heuristic search efficiency:
+(i)~tightening a consistent heuristic
+(\(h_{\mathrm{zero}} \le h_{\mathrm{euc}} \le h_{\mathrm{oct}}\)) reduces
+expansions without losing exact optimality (Remark~\ref{rem:heur-dom});
+(ii)~inflating the heuristic weight (\(w > 1\)) trades bounded suboptimality
+(\(L \le w \cdot L_{A^*}\), Theorem~\ref{thm:astar-opt}) for sharp reductions
+in search effort; and
+(iii)~online symmetry breaking (JPS) accelerates search in proportion to
+open-space regularity (\(O(J\log J + S_{\mathrm{scan}})\),
+Section~\ref{sec:astar-complexity}).
+
+\paragraph{Ablation protocol and exactness verification.}
+To evaluate all three mechanisms on the exact same benchmark queries as the
+main comparison, we ran a dedicated 7-configuration ablation
+(\code{experiments/configs/p1\_ablation.json}) across all 126 paired cases on
+the 21 main \(512 \times 512\) MovingAI maps (54 Random, 72 Rooms; 5\,s budget
+per call):
+\begin{itemize}
+    \item \textbf{Heuristic sweep (\(w = 1.0\)):} Dijkstra (\code{zero}),
+    A* (\code{euclidean}), and A* (\code{octile}).
+    \item \textbf{Weight sweep (\code{octile}):} Weighted A* with
+    \(w \in \{1.5, 2.0, 3.0\}\).
+    \item \textbf{Symmetry breaking (\(w = 1.0\), \code{octile}):} Jump Point
+    Search (\code{jps}).
+\end{itemize}
+All 882/882 calls succeeded (\code{status = ok}, zero timeouts).
+All three unweighted A* variants achieved 126/126 exact MovingAI
+\code{baseline\_matches} (0.00\% gap within \(10^{-6}\) tolerance), as did
+JPS.
+Because this ablation ran sequentially on the same machine rather than under
+the 6-worker batch runner used for Table~\ref{tab:p5-main}, absolute
+wall-clock times are slightly lower, while deterministic expansion counts
+match Table~\ref{tab:p5-main} identically (e.g., A* Octile medians
+4{,}362.5 on Random and 7{,}125.0 on Rooms; JPS 1{,}674.0 and 33.5).
+
+\paragraph{Quantitative multi-map results.}
+Table~\ref{tab:p1-ablation} reports medians, interquartile ranges, paired
+ratios relative to Dijkstra (\code{zero}) and Octile A* (\(w = 1.0\)), and
+optimality gaps across both map families.
+
+\begin{table}[!ht]
+    \centering
+    \caption{Multi-map heuristic, weight, and JPS ablation across the 126 main
+    \(512 \times 512\) MovingAI cases (882/882 succeeded). Ratios in
+    \emph{Exp.\ vs.\ Zero}, \emph{Exp.\ vs.\ Oct.}, and \emph{Spd.\ vs.\ Oct.}
+    are medians of per-case ratios (higher means fewer expansions or faster
+    runtime than the reference).}
+    \label{tab:p1-ablation}
+    \footnotesize
+    \setlength{\tabcolsep}{2.5pt}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+        \toprule
+        \textbf{Configuration} & \textbf{Expanded [Q1, Q3]} & \textbf{Time ms [Q1, Q3]} & \textbf{Exp./0} & \textbf{Exp./Oct.} & \textbf{Spd./Oct.} & \textbf{Gap \% [Q1, Q3]} & \textbf{Max \%} \\
+        \midrule
+        \multicolumn{8}{@{}l}{\textit{Random (54 cases, 9 maps)}} \\
+        A* (\code{zero}, \(w=1.0\))      & 63{,}097.5 [404.2, 129{,}767.8] & 192.61 [2.08, 404.63] & 1.00\(\times\)   & 0.08\(\times\)  & 0.12\(\times\)  & 0.00 [0.00, 0.00]  & 0.00  \\
+        A* (\code{euclidean}, \(w=1.0\)) & 6{,}480.5 [37.8, 24{,}763.5]    & 17.98 [0.84, 76.40]   & 8.41\(\times\)   & 0.68\(\times\)  & 0.79\(\times\)  & 0.00 [0.00, 0.00]  & 0.00  \\
+        A* (\code{octile}, \(w=1.0\))    & 4{,}362.5 [27.5, 12{,}834.5]    & 15.46 [0.80, 42.97]   & 13.24\(\times\)  & 1.00\(\times\)  & 1.00\(\times\)  & 0.00 [0.00, 0.00]  & 0.00  \\
+        Weighted A* (\(w=1.5\))          & 270.5 [17.0, 479.2]             & 1.21 [0.81, 2.04]     & 145.19\(\times\) & 13.04\(\times\) & 11.37\(\times\) & 3.15 [0.00, 5.46]  & 12.91 \\
+        Weighted A* (\(w=2.0\))          & 245.0 [16.2, 408.2]             & 1.09 [0.80, 1.84]     & 173.41\(\times\) & 16.91\(\times\) & 13.14\(\times\) & 4.86 [0.00, 9.92]  & 23.33 \\
+        Weighted A* (\(w=3.0\))          & 232.0 [16.0, 397.2]             & 1.14 [0.87, 1.92]     & 187.59\(\times\) & 18.19\(\times\) & 13.76\(\times\) & 5.51 [0.00, 11.12] & 24.93 \\
+        JPS (\code{octile}, \(w=1.0\))   & 1{,}674.0 [12.5, 5{,}024.2]     & 8.58 [0.87, 27.04]    & 29.77\(\times\)  & 2.26\(\times\)  & 1.53\(\times\)  & 0.00 [0.00, 0.00]  & 0.00  \\
+        \midrule
+        \multicolumn{8}{@{}l}{\textit{Rooms (72 cases, 12 maps)}} \\
+        A* (\code{zero}, \(w=1.0\))      & 51{,}785.0 [452.0, 121{,}295.8] & 166.96 [1.60, 404.81] & 1.00\(\times\)   & 0.15\(\times\)  & 0.21\(\times\)  & 0.00 [0.00, 0.00]  & 0.00  \\
+        A* (\code{euclidean}, \(w=1.0\)) & 7{,}943.5 [50.5, 28{,}953.8]    & 24.34 [0.75, 96.81]   & 5.90\(\times\)   & 0.84\(\times\)  & 0.98\(\times\)  & 0.00 [0.00, 0.00]  & 0.00  \\
+        A* (\code{octile}, \(w=1.0\))    & 7{,}125.0 [44.0, 24{,}410.2]    & 24.96 [0.75, 102.31]  & 6.85\(\times\)   & 1.00\(\times\)  & 1.00\(\times\)  & 0.00 [0.00, 0.00]  & 0.00  \\
+        Weighted A* (\(w=1.5\))          & 1{,}204.0 [35.8, 3{,}656.5]     & 4.74 [0.80, 14.52]    & 26.75\(\times\)  & 2.35\(\times\)  & 2.21\(\times\)  & 4.52 [0.00, 7.49]  & 17.79 \\
+        Weighted A* (\(w=2.0\))          & 899.5 [31.5, 2{,}307.0]         & 3.49 [0.75, 9.45]     & 35.11\(\times\)  & 2.95\(\times\)  & 3.08\(\times\)  & 7.12 [0.00, 11.54] & 24.36 \\
+        Weighted A* (\(w=3.0\))          & 730.5 [29.8, 1{,}960.0]         & 2.92 [0.72, 7.39]     & 40.34\(\times\)  & 4.15\(\times\)  & 4.44\(\times\)  & 11.64 [0.00, 15.84] & 33.16 \\
+        JPS (\code{octile}, \(w=1.0\))   & 33.5 [5.8, 385.2]               & 3.25 [0.42, 8.66]     & 239.00\(\times\) & 32.18\(\times\) & 6.75\(\times\)  & 0.00 [0.00, 0.00]  & 0.00  \\
+        \bottomrule
+    \end{tabular*}
+\end{table}
+
+\paragraph{Effect of heuristic tightness (\code{zero} vs.\ \code{euclidean} vs.\ \code{octile}).}
+Across all 126 paired cases, empirical expansions follow
+Proposition~\ref{prop:heuristics-cons} and Remark~\ref{rem:heur-dom} without a
+single exception: \code{euclidean} expands strictly fewer cells than
+\code{zero} on 126/126 cases, and \code{octile} expands no more cells than
+\code{euclidean} on 126/126 cases (strictly fewer on 122/126 cases, tying only
+on four short axis- or \(45^\circ\)-aligned queries where
+\(h_{\mathrm{euc}} = h_{\mathrm{oct}}\)).
+\begin{itemize}
+    \item \emph{Uninformed vs.\ informed search:} Replacing Dijkstra
+    (\code{zero}) with Octile A* yields a 9.50\(\times\) overall median
+    reduction in expansions (13.24\(\times\) on Random, 6.85\(\times\) on
+    Rooms) and a 5.37\(\times\) median wall-clock speedup. On long cases
+    (bucket 100, 42 queries), median work drops from 148{,}804 expansions
+    (473.1\,ms) to 23{,}245.5 expansions (90.7\,ms).
+    \item \emph{Octile vs.\ Euclidean:} Because Octile captures the
+    \(45^\circ\) grid geometry, switching from Euclidean to Octile cuts median
+    expansions by a further 32.7\% on Random (6{,}480.5 \(\to\) 4{,}362.5,
+    paired ratio 1.47\(\times\)) and 10.3\% on Rooms
+    (7{,}943.5 \(\to\) 7{,}125.0). The larger benefit on Random reflects
+    frequent oblique detours around scattered obstacles where
+    \(h_{\mathrm{oct}} - h_{\mathrm{euc}}\) is strictly positive, whereas on
+    Rooms large wall barriers dominate the detour cost regardless of minor
+    metric differences.
+\end{itemize}
+
+\paragraph{Effect of heuristic weight inflation (\(w \in \{1.0, 1.5, 2.0, 3.0\}\)).}
+Inflating the heuristic weight sharply collapses the search wavefront at the
+cost of controlled suboptimality, yielding two clear findings:
+\begin{enumerate}
+    \item \emph{Theoretical \(w\)-bound verified with wide margin:} Across all
+    126 cases, the maximum observed path-length ratio \(L / L_{A^*}\) is 1.178
+    for \(w = 1.5\) (max gap 17.79\%), 1.244 for \(w = 2.0\) (max gap
+    24.36\%), and 1.332 for \(w = 3.0\) (max gap 33.16\%). Every run remains
+    well below the worst-case bound \(w\) proved in
+    Theorem~\ref{thm:astar-opt} without re-opening closed cells.
+    \item \emph{Diminishing returns beyond \(w = 2.0\):} On Random maps,
+    raising \(w\) from 1.0 to 1.5 already delivers a 13.04\(\times\) paired
+    expansion reduction and 11.37\(\times\) speedup (15.46 \(\to\) 1.21\,ms)
+    for a modest 3.15\% median gap. Pushing further to \(w = 3.0\) barely
+    lowers median expansions (270.5 \(\to\) 232.0) and offers no median speed
+    gain (1.14\,ms vs.\ 1.09\,ms at \(w = 2.0\)), while nearly doubling the
+    median gap to 5.51\%. On Rooms, where greedy guidance can enter deep
+    dead-end rooms before backtracking, median gap climbs from 4.52\%
+    (\(w = 1.5\)) to 7.12\% (\(w = 2.0\)) and 11.64\% (\(w = 3.0\)).
+    Consequently, \(w \in [1.5, 2.0]\) offers the strongest speed--quality
+    trade-off---directly justifying the \code{seed\_weight = 2.0} setting
+    used to generate fast initial pheromone trails in Hybrid ACO--A*.
+\end{enumerate}
+
+\paragraph{Visual wavefront analysis.}
+Figures~\ref{fig:p1-ablation-synthetic} and~\ref{fig:p1-ablation-movingai}
+illustrate these mechanisms on a controlled synthetic decoy corridor and two
+\(512 \times 512\) MovingAI tuning maps.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\linewidth]{p1/ablation_heuristics_panel.png}\par\vspace{4pt}
+    \includegraphics[width=\linewidth]{p1/ablation_weights_panel.png}
+    \caption{Controlled ablation on a \(28 \times 18\) decoy-corridor grid.
+    \emph{Top:} Heuristic tightening at \(w = 1.0\)---Dijkstra (\code{zero},
+    420 expanded), Euclidean A* (113), and Octile A* (96) all find the
+    identical optimal upper path of length 25.485 while progressively
+    contracting the shaded frontier.
+    \emph{Bottom:} Weight inflation with Octile---\(w = 1.0\) (96 expanded,
+    length 25.485), \(w = 1.5\) (61 expanded, length 29.485), and \(w = 2.0\)
+    (47 expanded, length 29.485). Inflating \(h\) pulls the search greedily
+    into the rightward decoy pocket and exits through the lower gap
+    (\(+15.7\%\) length, still well within the \(w\)-bound).}
+    \label{fig:p1-ablation-synthetic}
+\end{figure}
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\linewidth]{p1/rooms_32room_000_ablation_panel.png}\par\vspace{4pt}
+    \includegraphics[width=\linewidth]{p1/random_20_ablation_panel.png}
+    \caption{Search wavefronts on \(512 \times 512\) MovingAI tuning maps
+    comparing Dijkstra (\(h = 0\)), Octile A* (\(w = 1.0\)), and Weighted A*
+    (\(w = 2.0\)).
+    \emph{Top (\code{32room\_000}, \((20,490)\to(490,25)\)):} Expansions drop
+    from 239{,}679 (length 814.6) to 94{,}422 (814.6) to 7{,}466 (864.2,
+    \(+6.1\%\)).
+    \emph{Bottom (\code{random512-20-0}, case 1000):} Expansions drop from
+    160{,}692 (length 401.6) to 22{,}084 (401.6) to 433 (419.8,
+    \(+4.5\%\))---a \(51\times\) reduction over unweighted A* with nearly
+    straight-line exploration.}
+    \label{fig:p1-ablation-movingai}
+\end{figure}
+
+\paragraph{Topology-dependent JPS speedup vs.\ Weighted A*.}
+Breaking down JPS performance across all seven map sub-families
+(Table~\ref{tab:p1-jps-subfamily}) directly confirms our
+\(T_{\mathrm{JPS}} = O(J\log J + S_{\mathrm{scan}})\) analysis
+(Section~\ref{sec:astar-complexity}).
+
+\begin{table}[!ht]
+    \centering
+    \caption{JPS expansion reduction and wall-clock speedup relative to Octile
+    A* (\(w = 1.0\)) across the seven MovingAI map sub-families.}
+    \label{tab:p1-jps-subfamily}
+    \tablefont
+    \begin{tabular*}{0.82\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+        \toprule
+        \textbf{Map sub-family} & \textbf{Cases} & \textbf{Median exp.\ ratio (\(\mathrm{A}^*/\mathrm{JPS}\))} & \textbf{Median speedup (\(t_{\mathrm{A}^*}/t_{\mathrm{JPS}}\))} \\
+        \midrule
+        \code{random512-10} & 18 & 2.55\(\times\)   & 1.69\(\times\) \\
+        \code{random512-20} & 18 & 2.16\(\times\)   & 1.40\(\times\) \\
+        \code{random512-30} & 18 & 2.27\(\times\)   & 1.75\(\times\) \\
+        \code{8room}        & 18 & 9.86\(\times\)   & 5.62\(\times\) \\
+        \code{16room}       & 18 & 38.18\(\times\)  & 8.50\(\times\) \\
+        \code{32room}       & 18 & 138.48\(\times\) & 7.75\(\times\) \\
+        \code{64room}       & 18 & 584.74\(\times\) & 9.82\(\times\) \\
+        \bottomrule
+    \end{tabular*}
+\end{table}
+
+Two structural insights emerge:
+\begin{enumerate}
+    \item \emph{Heap elimination vs.\ scan floor:} As room size grows from
+    \(8 \times 8\) to \(64 \times 64\) open interiors, JPS's median expansion
+    reduction surges from 9.86\(\times\) to 584.74\(\times\) (reaching
+    154.5\(\times\) on \code{32room\_000} in Figure~\ref{fig:p1-rooms-jps}:
+    611 jump points vs.\ 94{,}422 A* expansions). Wall-clock speedup, however,
+    levels off around 8\(\times\)--10\(\times\) because once \(J\) shrinks to
+    tens of jump points, the \(O(J\log J)\) heap term becomes negligible and
+    raw grid-scanning cost \(S_{\mathrm{scan}}\) sets the runtime floor.
+    \item \emph{Exact symmetry breaking vs.\ suboptimal weight inflation:} On
+    Rooms, exact JPS (3.25\,ms, 0.00\% gap) beats Weighted A* at \(w = 2.0\)
+    (3.49\,ms, 7.12\% gap) in both speed and path quality---making suboptimal
+    inflation unnecessary on structured open maps. Conversely, on cluttered
+    Random maps where frequent obstacles trigger short jumps, Weighted A* at
+    \(w = 1.5\) (1.21\,ms, 3.15\% gap) is 7.1\(\times\) faster than JPS
+    (8.58\,ms, 0.00\% gap), making weight inflation the superior accelerator
+    when a small bounded gap is acceptable.
+\end{enumerate}
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\linewidth]{p1/rooms_32room_000_astar_vs_jps_panel.png}
+    \caption{A* with Octile heuristic (left, 94{,}422 expanded cells) vs.\
+    Jump Point Search (right, 611 expanded jump points) on \code{32room\_000}
+    (\(512 \times 512\)). Both solvers find the identical optimal path of length
+    814.6, while JPS cuts priority-queue expansions by \(154.5\times\) by
+    leaping across open room interiors and only placing doorway corners onto
+    \(\mathit{OPEN}\).}
+    \label{fig:p1-rooms-jps}
+\end{figure}
+\clearpage
