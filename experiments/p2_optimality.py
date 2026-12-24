@@ -9,8 +9,9 @@ Run from the repository root (needs the two tuning maps):
 
     python -m data.download_maps --set tuning --map random512-10-0
     python -m data.download_maps --set tuning --map 32room_000
-    python -m experiments.p2_optimality
+    python -m experiments.p2_optimality --count 200 --size 32
 
+These flags reproduce the table in the report; the defaults are a smaller run.
 Writes one row per instance to ``results/p2/optimality.csv`` and prints a
 summary per map family.
 """
