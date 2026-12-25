@@ -117,7 +117,11 @@ We chose the values on five tuning maps of \(512\times512\) cells that are not u
 
 We start from a base configuration (\(M=30\), \(R=100\), \(K=3\), \(w=2\), \(\tau_0=\tau_{\min}=0.01\)) and change one setting at a time. For each setting we try a few values on both sides of the base. For \(M\) we added 120 and 240 after we saw the gap still falling at 60. For \(\tau_0\) and \(\tau_{\min}\) we tried one much larger or smaller value, to check whether they matter at all. Table~\ref{tab:hybrid-tuning} lists, for each configuration, the number of solved runs, the mean gap over the solved runs (the percentage above the optimal length from A*, defined in Section~\ref{sec:p5-results}), the number of runs that reach the optimum, and the mean number of expanded nodes.
 
-{\tablefont\setlength{\tabcolsep}{4pt}
+{\tablefont
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTleft}{\fill}
+\setlength{\LTright}{\fill}
+\setlength{\LTcapwidth}{\linewidth}
 \begin{longtable}{lrrrr}
     \caption{Tuning results, 100 runs per row. Each block changes one setting of the base configuration. The star marks the value in our final configuration. Nodes are in thousands. Plain ACO's gap is left out, because it covers only the 49 runs it solved. ACO itself expands no nodes.}\label{tab:hybrid-tuning} \\
     \toprule
@@ -184,7 +188,12 @@ The final values are therefore good choices for this setup, and we do not claim 
 
 Section~\ref{sec:hybrid-complexity} shows how each cost grows, but not how large it is. We therefore timed each part, with our chosen settings, on nine cases: a short, a medium and a long case on each of the three maps of the ablation. Each time is the median of three runs on one machine, so other machines will give different times, but the relative sizes of the costs should stay similar. These plain timings differ from the profiler figures in Section~\ref{sec:experiments}, which are larger because the profiler adds overhead. Table~\ref{tab:hybrid-setup} lists the cases, together with the cost of plain A* on each, which is the reference for everything that follows. Plain A* finishes in less than a millisecond on the short cases, in 12 to 31 milliseconds on the medium cases, and in 77 to 219 milliseconds on the long cases, where it expands 21 to 52 thousand nodes.
 
-{\tablefont\setlength{\tabcolsep}{4pt}
+{\tablefont
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTleft}{\fill}
+\setlength{\LTright}{\fill}
+\setlength{\LTcapwidth}{\linewidth}
+\clearpage
 \begin{longtable}{llrrrr}
     \caption{The cases used to measure the cost. Each map has about 200 to 250 thousand free cells. The last two columns are for plain A* on the case.}\label{tab:hybrid-setup} \\
     \toprule
@@ -212,7 +221,11 @@ Section~\ref{sec:hybrid-complexity} shows how each cost grows, but not how large
 
 Table~\ref{tab:hybrid-cost-measured} gives the cost of the three steps that run before ACO starts: the distance map, the weighted A* seed, and the polishing of the seed. For each step it lists the time (ms), the expanded nodes in thousands (k nodes, for the map and for polishing only), and the gap to the optimal length (gap, for the seed and for the polished path only).
 
-{\tablefont\setlength{\tabcolsep}{4pt}
+{\tablefont
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTleft}{\fill}
+\setlength{\LTright}{\fill}
+\setlength{\LTcapwidth}{\linewidth}
 \begin{longtable}{llrrrrrrr}
     \caption{Cost of the preparation, measured on the cases of Table~\ref{tab:hybrid-setup}. The seed is the weighted A* path (weight 2). Polishing is 100 repair calls on the seed. Gaps are to the optimal length.}\label{tab:hybrid-cost-measured} \\
     \toprule
@@ -259,7 +272,11 @@ The ablation asks which of the three components matters. We run plain ACO and ev
 
 Table~\ref{tab:ablation-summary} gives, for each variant and group of cases, the number of runs that found a path (solved) and the mean gap to the optimum over those runs.
 
-{\tablefont\setlength{\tabcolsep}{4pt}
+{\tablefont
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTleft}{\fill}
+\setlength{\LTright}{\fill}
+\setlength{\LTcapwidth}{\linewidth}
 \begin{longtable}{lrrrrrr}
     \caption{Ablation results. For each variant and group of cases (90 runs each), the number of runs that found a path (solved) and the mean gap to the optimum over those runs. H is the wall-aware hint, S pheromone seeding and R A* repair; flat means the seed gives no pheromone contrast.}\label{tab:ablation-summary} \\
     \toprule
@@ -327,7 +344,11 @@ The short cases show the other side of this. The seed there is on average 3.63\%
 
 Table~\ref{tab:ablation-tests} tests these differences on matched runs, which have the same case and the same seed and in which both variants found a path. A negative median difference means that the first variant has the shorter path.
 
-{\tablefont\setlength{\tabcolsep}{4pt}
+{\tablefont
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTleft}{\fill}
+\setlength{\LTright}{\fill}
+\setlength{\LTcapwidth}{\linewidth}
 \begin{longtable}{llrrrr}
     \caption{Paired comparisons of the gap between two variants on matched runs where both found a path (Wilcoxon test, Holm-corrected p-values).}\label{tab:ablation-tests} \\
     \toprule
