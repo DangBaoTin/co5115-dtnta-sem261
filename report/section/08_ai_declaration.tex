@@ -36,6 +36,17 @@ This section declares how AI tools were used in this project, and for which work
   \item \textbf{Slides and video:} drafting the A* / JPS slides (with animated demos) and the speaking script.
 \end{itemize}
 
+\subsubsection{Dang Bao Tin (Ant Colony Optimization --- Grid-MMAS)}
+\label{sec:ai-usage-aco}
+
+\begin{itemize}
+  \item \textbf{Research and understanding:} explaining the MAX--MIN Ant System (MMAS) formulation on 8-connected grids, the St\"utzle \& Dorigo (2002) asymptotic convergence theorem, and why flat distance gradients cause premature trapping on medium and long paths.
+  \item \textbf{Programming and debugging:} reviewing the \code{ACO} implementation (\code{src/algorithms/aco.py}), the directed pheromone tensor and loop-removal routine, the three plug-in hooks for the hybrid extension, the unit tests, and the tuning/ablation plotting scripts.
+  \item \textbf{Checking the results:} verifying path validity and budget compliance across all 1,220 OFAT tuning runs and 30-seed $\beta=0$ ablation runs, cross-checking the Wilcoxon signed-rank statistics and summary tables against the raw CSV outputs, and running the full test suite.
+  \item \textbf{Report:} drafting and reviewing Section~\ref{sec:intro-metaheuristics} (metaheuristic overview), Section~\ref{sec:aco-algorithm} (Grid-MMAS design and pseudocode), Section~\ref{sec:aco-analysis} (invariants, convergence proof, and complexity), and Section~\ref{sec:p3-aco-tuning} (parameter sensitivity and $\beta=0$ ablation), plus notation and citation checks.
+  \item \textbf{Slides and video:} drafting the ACO presentation slides, pheromone-buildup animation demo, and speaking script.
+\end{itemize}
+
 \subsubsection{Responsibility for the Results}
 \label{sec:ai-responsibility}
 
