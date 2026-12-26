@@ -1,0 +1,42 @@
+\subsection{AI Usage Declaration}
+\label{sec:ai-usage}
+
+This section declares how AI tools were used in this project, and for which work, member by member.
+
+\subsubsection{Nguyen Sy Thanh (Theta*)}
+\label{sec:ai-usage-theta}
+
+\begin{itemize}
+  \item \textbf{Research and understanding:} explaining the Theta* algorithm, line of sight on a grid, and why Theta* is complete but not optimal.
+  \item \textbf{Programming and debugging:} reviewing code for the geometry functions, the Theta* search, the figures and animations, and their test cases.
+  \item \textbf{Checking the results:} comparing the line-of-sight function with an exact geometric test, recomputing the optimal any-angle lengths behind the optimality-gap table, and running the test suite.
+  \item \textbf{Report:} reviewing Sections~\ref{sec:theta} and~\ref{sec:theta-analysis}, pointing out errors, and correcting the wording on heuristics, the quartiles in the optimality-gap table, the command that reproduces it, and the discussion of the measured runtime.
+  \item \textbf{Slides and video:} drafting the Theta* slides and the speaking script.
+\end{itemize}
+
+\subsubsection{Nguyen Ho Tien Dat (Extension - Hybrid ACO-A*)}
+\label{sec:ai-usage-hybrid}
+
+\begin{itemize}
+  \item \textbf{Research and understanding:} surveying options for mixing ACO with A* and weighted A*, and learning why a seeded path has a length bound but no convergence guarantee.
+  \item \textbf{Programming and debugging:} a second look at the hybrid code and the ablation runs, with ideas for extra test cases.
+  \item \textbf{Checking the results:} unit tests of the length bound on random grids, and a second comparison of the ablation and cost tables against the raw run results.
+  \item \textbf{Report:} feedback on Sections~\ref{sec:hybrid} and~\ref{sec:nfl}, which caught mistakes and improved the wording of the bound, the complexity table and the ablation discussion.
+  \item \textbf{Slides and video:} a first draft of the hybrid slides and the narration.
+\end{itemize}
+
+\subsubsection{Do Tin Nghia (Grid, A*, Weighted A* \& JPS)}
+\label{sec:ai-usage-astar}
+
+\begin{itemize}
+  \item \textbf{Research and understanding:} explaining A* (admissibility, consistency, lazy deletion, and the Weighted A* bound), Jump Point Search under the no-corner-cutting rule, and why 2D grid shortest path is in \(\mathbf{P}\).
+  \item \textbf{Programming and debugging:} assisting with and reviewing the shared \code{Grid}, heuristics, A* / Weighted A*, iterative JPS, unit tests, figure scripts, and the ablation config.
+  \item \textbf{Checking the results:} verifying unweighted A* and JPS against all 126 MovingAI optima, checking the Weighted A* bound across the 882 ablation runs, and cross-checking report tables against the raw CSV outputs.
+  \item \textbf{Report:} drafting and reviewing the Problem Formulation section, Sections~\ref{sec:astar}--\ref{sec:jps} (A* and JPS), Sections~\ref{sec:astar-correctness}--\ref{sec:astar-complexity} (proofs and complexity), and Section~\ref{sec:p1-ablation} (ablation), plus notation and citation checks.
+  \item \textbf{Slides and video:} drafting the A* / JPS slides (with animated demos) and the speaking script.
+\end{itemize}
+
+\subsubsection{Responsibility for the Results}
+\label{sec:ai-responsibility}
+
+AI tools were used only as support and do not replace the responsibility of the members. The group is responsible for reviewing, adapting, integrating and testing all code and text produced with their help. The final design, the program outputs, the benchmark figures and the conclusions in this report were checked by the group against our own implementation and experiments. Each member takes responsibility for their own part and is able to explain its code, proofs and complexity analysis.

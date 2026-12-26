@@ -131,11 +131,13 @@ The worst-case time is therefore
 compared with \(O(|V|\log|V|)\) for A*. Memory is \(O(|V|)\) for the
 \(g\)-values, parent pointers, closed set, and heap. On a square map of side
 \(s\) we have \(|V|=O(s^2)\), so the bound grows as \(O(s^2\log s)\) for A* and
-up to \(O(s^3)\) for Theta*. The log--log scaling run should therefore show a
-slope between 2 and 3 for Theta*, and profiling should identify the
-line-of-sight test as its main cost.
-% TODO (P2, after the scaling and profiling runs): report the fitted slope for
-% Theta* on Berlin 256/512/1024 and its top cProfile entries.
+up to \(O(s^3)\) for Theta*. If these bounds were tight and every case
+finished, the log--log slope for Theta* would lie between 2 and 3. The Berlin
+run gives 1.002 (Table~\ref{tab:p5-scaling}), but it does not test the bound:
+its medians cover only solved cases, and Theta* solved five of six at
+\(s=512\) and four of six at \(s=1024\), losing both long cases there.
+Profiling does identify the line-of-sight test as the largest single cost,
+with 35--38\% of the runtime in its own body (Table~\ref{tab:p5-profile}).
 
 \paragraph{Optimality gap on small maps.}
 On the main benchmark the gap is measured against 8-connected A*
@@ -145,7 +147,8 @@ we also compute the exact any-angle optimum: the shortest path in the
 visibility graph that joins every pair of mutually visible free cells. This
 needs \(O(|V|^2)\) line-of-sight checks, so we cut \(32\times32\) windows from
 the two tuning maps random512-10-0 and 32room\_000 and draw 200 start--goal
-pairs per family with a fixed seed (\texttt{experiments/p2\_optimality.py}).
+pairs per family with a fixed seed (\texttt{experiments/p2\_optimality.py}
+with \texttt{-{}-count 200 -{}-size 32}).
 Table~\ref{tab:p2-gap} summarises the results.
 
 \begin{table}[!ht]
@@ -164,7 +167,7 @@ Table~\ref{tab:p2-gap} summarises the results.
     Equals the optimum & 29 / 200 & 112 / 200 \\
     Gap to optimum, median [IQR] & 0.65 [0.11, 1.73] & 0.00 [0.00, 0.40] \\
     Gap to optimum, max & 5.83 & 1.52 \\
-    Gap to A*, median [IQR] & \(-4.86\) [\(-5.99\), \(-3.78\)] & \(-5.31\) [\(-6.57\), \(-3.02\)] \\
+    Gap to A*, median [IQR] & \(-4.86\) [\(-5.97\), \(-3.79\)] & \(-5.31\) [\(-6.54\), \(-3.06\)] \\
     A* gap to optimum, median & 6.39 & 5.79 \\
     Turns, A* / Theta* & 6 / 2 & 4 / 1 \\
     Turning angle (rad), A* / Theta* & 4.71 / 1.24 & 3.14 / 0.83 \\
@@ -205,8 +208,9 @@ with the map size, as the complexity bound predicts.
         Lemma~\ref{lem:los} holds and every Theta* segment respects no corner cutting.
   \item \emph{Exact integer traversal}, so line of sight never depends on a
         floating-point tolerance, even for segments through grid corners.
-  \item \emph{Euclidean heuristic}, the only one of the three that is
-        admissible for any-angle paths.
+  \item \emph{Euclidean heuristic}, the tightest admissible choice of
+        the three for any-angle paths. The zero heuristic is also admissible
+        but gives no guidance, and octile can overestimate.
   \item \emph{Same tie-breaking and deadline checks as our A*}, so differences
         in expansions and runtime come from the algorithm, not the harness.
 \end{itemize}
