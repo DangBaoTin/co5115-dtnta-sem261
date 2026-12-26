@@ -41,3 +41,44 @@ In continuous, high-dimensional, or multi-objective planning problems—such as
 smoothness—constructing tight admissible heuristics and tractable grids becomes
 difficult, which is precisely where population-based metaheuristics become
 compelling alternatives.
+
+\subsection{Metaheuristic Approaches}
+\label{sec:intro-metaheuristics}
+
+Metaheuristics are general-purpose, typically stochastic optimization
+frameworks that search large combinatorial or continuous spaces without
+requiring an admissible lower-bound heuristic or complete state-space
+enumeration. Instead of expanding a deterministic search tree, they maintain
+a population of candidate solutions—or a shared probabilistic memory over
+solution components—and iteratively balance \emph{exploration} (discovering
+diverse regions) against \emph{exploitation} (refining promising routes):
+\begin{itemize}
+    \item \textbf{Ant Colony Optimization (ACO)}~\cite{dorigo1997ant,stutzle2000mmas}
+    models a colony of artificial ants that construct paths step by step using
+    a probabilistic combination of learned edge pheromones (indirect
+    communication, or \emph{stigmergy}) and a local greedy heuristic. After
+    each iteration, pheromones evaporate and strong solutions reinforce their
+    edges. In this project we implement the
+    \textbf{MAX--MIN Ant System (MMAS)}~\cite{stutzle2000mmas} on 8-connected
+    grids (Section~\ref{sec:aco-algorithm}) and analyze its asymptotic
+    convergence~\cite{stutzle2002convergence} alongside its practical
+    limitations.
+    \item \textbf{Genetic Algorithms (GA)} represent candidate paths as
+    chromosomes (e.g., sequences of waypoints or grid moves) and evolve a
+    population across generations via fitness-based selection, crossover
+    (recombining subpaths from two parents), and mutation (random local
+    perturbations), typically paired with repair operators to maintain
+    collision-free paths.
+    \item \textbf{Particle Swarm Optimization (PSO)} updates a swarm of
+    candidate trajectories in continuous space by pulling each particle toward
+    its own historical best and the swarm's global best. While awkward on
+    discrete 2D grids with narrow doorways, PSO variants such as Spherical
+    Vector-based PSO (SPSO)~\cite{phung2021safety} shine on 3D UAV path
+    planning over digital elevation models with coupled distance, threat,
+    altitude, and smoothness objectives.
+\end{itemize}
+In line with our project scope, GA and PSO are reviewed here for conceptual
+completeness and are not implemented; our empirical study focuses on plain
+grid-based MMAS (ACO) as the pure metaheuristic representative and evaluates
+\textbf{Hybrid ACO--A*} (Section~\ref{sec:hybrid}) to measure how much
+domain-specific A* knowledge is required to bridge the gap on 2D grids.
