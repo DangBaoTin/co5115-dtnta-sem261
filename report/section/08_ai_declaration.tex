@@ -25,6 +25,17 @@ This section declares how AI tools were used in this project, and for which work
   \item \textbf{Slides and video:} a first draft of the hybrid slides and the narration.
 \end{itemize}
 
+\subsubsection{Do Tin Nghia (Grid, A*, Weighted A* \& JPS)}
+\label{sec:ai-usage-astar}
+
+\begin{itemize}
+  \item \textbf{Research and understanding:} explaining A* (admissibility, consistency, lazy deletion, and the Weighted A* bound), Jump Point Search under the no-corner-cutting rule, and why 2D grid shortest path is in \(\mathbf{P}\).
+  \item \textbf{Programming and debugging:} assisting with and reviewing the shared \code{Grid}, heuristics, A* / Weighted A*, iterative JPS, unit tests, figure scripts, and the ablation config.
+  \item \textbf{Checking the results:} verifying unweighted A* and JPS against all 126 MovingAI optima, checking the Weighted A* bound across the 882 ablation runs, and cross-checking report tables against the raw CSV outputs.
+  \item \textbf{Report:} drafting and reviewing the Problem Formulation section, Sections~\ref{sec:astar}--\ref{sec:jps} (A* and JPS), Sections~\ref{sec:astar-correctness}--\ref{sec:astar-complexity} (proofs and complexity), and Section~\ref{sec:p1-ablation} (ablation), plus notation and citation checks.
+  \item \textbf{Slides and video:} drafting the A* / JPS slides (with animated demos) and the speaking script.
+\end{itemize}
+
 \subsubsection{Responsibility for the Results}
 \label{sec:ai-responsibility}
 
