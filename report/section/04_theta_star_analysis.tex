@@ -1,9 +1,9 @@
-% Theta* analysis (Owner: P2). Included from 04_algorithm_analysis.tex.
-\subsection{Theta*: correctness, guarantees, and complexity}
+% Theta* analysis. Included from 04_algorithm_analysis.tex.
+\subsection{Theta*: Correctness, Guarantees, and Complexity}
 \label{sec:theta-analysis}
 
 Throughout, \(G=(V,E)\) is the 8-connected grid graph without corner cutting,
-\(N(s)\) denotes the neighbours of \(s\) in \(G\), \(\mathrm{LoS}(a,b)\) is
+\(N(s)\) denotes the neighbors of \(s\) in \(G\), \(\mathrm{LoS}(a,b)\) is
 the line-of-sight test of Section~\ref{sec:theta}, and
 \(d(a,b)=\lVert a-b\rVert_2\).
 
@@ -13,7 +13,7 @@ For adjacent cells \(u\) and \(v\),
 \end{lemma}
 
 \begin{proof}
-A cardinal step joins two cell centres along a line through cell
+A cardinal step joins two cell centers along a line through cell
 interiors only; it passes through no grid corner, so \(\mathrm{LoS}\) requires
 exactly that both cells are free, as \(G\) does. A diagonal step from
 \((x,y)\) to \((x\pm1,y\pm1)\) passes through exactly one grid corner, and the
@@ -60,7 +60,7 @@ path of length \(g(s_{goal})\) if and only if \(s_{goal}\) is reachable from
 Every cell is closed at most once, and each expansion pushes at
 most eight heap entries, so the loop runs at most \(9|V|\) times. Suppose
 \(s_{goal}\) is reachable but the search ends with an empty \(\mathit{OPEN}\).
-Every neighbour of a closed cell received a finite \(g\)-value and a heap entry
+Every neighbor of a closed cell received a finite \(g\)-value and a heap entry
 (path~1 always offers \(g(s)+c(s,s')\)), so it was eventually closed. Hence the
 closed set contains every cell reachable from \(s_{start}\), including
 \(s_{goal}\), which would have been returned when popped; this is a
@@ -75,7 +75,7 @@ A* fails. Our property tests confirm this on seeded random maps.
 \paragraph{Basic Theta* is not optimal.}
 Theta* is complete, but it is not guaranteed to find shortest any-angle paths
 \cite{daniel2010theta}.
-Fig.~\ref{fig:p2-counter} is a \(5\times4\) counterexample under our model.
+Figure~\ref{fig:p2-counter} is a \(5\times4\) counterexample under our model.
 Theta* returns \((3,2)\to(3,0)\to(1,0)\to(1,1)\to(0,1)\) of length 6. The
 shortest any-angle path \((3,2)\to(3,0)\to(2,0)\to(0,1)\) has length
 \(3+\sqrt5\approx5.236\), so Theta* is 14.6\% longer. When \((2,0)\) is
@@ -119,7 +119,7 @@ height.
   \item \emph{Expansions.} The closed set ensures each cell is expanded at most
         once: at most \(|V|\) expansions.
   \item \emph{Line-of-sight checks.} Each expansion examines at most eight
-        neighbours and makes at most one check per neighbour. A check walks at
+        neighbors and makes at most one check per neighbor. A check walks at
         most \(|\Delta x|+|\Delta y| \le W+H\) cells.
   \item \emph{Priority queue.} A binary heap with lazy deletion receives at
         most \(8|V|\) entries, each costing \(O(\log|V|)\).
@@ -149,7 +149,7 @@ needs \(O(|V|^2)\) line-of-sight checks, so we cut \(32\times32\) windows from
 the two tuning maps random512-10-0 and 32room\_000 and draw 200 start--goal
 pairs per family with a fixed seed (\texttt{experiments/p2\_optimality.py}
 with \texttt{-{}-count 200 -{}-size 32}).
-Table~\ref{tab:p2-gap} summarises the results.
+Table~\ref{tab:p2-gap} summarizes the results.
 
 \begin{table}[!ht]
   \centering
@@ -186,8 +186,8 @@ quarter of the total turning angle of A*. In all 400 instances, Theta* was
 never longer than A*. This is an observation, not a theorem; Basic Theta*
 carries no such guarantee.
 
-The small windows favour Theta* in expansions. On the full \(512\times512\)
-Rooms map of Fig.~\ref{fig:p2-rooms}, Theta* is 5.2\% shorter than A*
+The small windows favor Theta* in expansions. On the full \(512\times512\)
+Rooms map of Figure~\ref{fig:p2-rooms}, Theta* is 5.2\% shorter than A*
 (771.9 vs.\ 814.6) but expands more cells (99{,}127 vs.\ 94{,}422), each with a
 line-of-sight check. Shorter paths therefore come at a runtime cost that grows
 with the map size, as the complexity bound predicts.
@@ -202,7 +202,7 @@ with the map size, as the complexity bound predicts.
 
 \paragraph{Design choices.}
 \begin{itemize}
-  \item \emph{Cell centres instead of corners}, so all solvers share one
+  \item \emph{Cell centers instead of corners}, so all solvers share one
         coordinate system and one movement rule.
   \item \emph{Line of sight stricter than the original paper} (Rule~2), so that
         Lemma~\ref{lem:los} holds and every Theta* segment respects no corner cutting.

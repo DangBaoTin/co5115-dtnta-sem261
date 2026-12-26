@@ -1,11 +1,11 @@
-% Theta* (Owner: P2). Included from 03_algorithms.tex.
-\subsection{Theta*: any-angle search on the grid}
+% Theta*. Included from 03_algorithms.tex.
+\subsection{Theta*: Any-Angle Search on the Grid}
 \label{sec:theta}
 
 \paragraph{Motivation.}
 A path found by A* on the 8-connected grid may only move in multiples of
 \(45^\circ\), so a straight line at any other angle becomes a staircase of
-cardinal and diagonal steps. Fig.~\ref{fig:p2-zigzag} shows the effect on an
+cardinal and diagonal steps. Figure~\ref{fig:p2-zigzag} shows the effect on an
 open \(30\times18\) map: A* returns a valid shortest grid path of length
 33.21 made of 27 steps, while the straight segments that a robot could actually
 follow give a path of length 31.02 with only two segments. Theta*
@@ -22,8 +22,8 @@ follow give a path of length 31.02 with only two segments. Theta*
 \end{figure}
 
 \paragraph{Idea.}
-Theta* is A* with a single change in how a neighbour is updated
-(Algorithm~\ref{alg:theta}). When the expanded cell \(s\) updates a neighbour
+Theta* is A* with a single change in how a neighbor is updated
+(Algorithm~\ref{alg:theta}). When the expanded cell \(s\) updates a neighbor
 \(s'\), it first asks whether the parent of \(s\) can see \(s'\). If so,
 \(s'\) is linked straight to \(\mathit{parent}(s)\) (\emph{path~2}), skipping
 \(s\); otherwise \(s'\) is linked to \(s\) exactly as in A* (\emph{path~1}).
@@ -34,9 +34,9 @@ the turning points, so consecutive vertices need not be adjacent cells.
 
 \paragraph{Our model.}
 Daniel et al.\ place vertices at cell corners and treat the agent as a point
-\cite{daniel2010theta}. We place vertices at cell centres instead, so that
+\cite{daniel2010theta}. We place vertices at cell centers instead, so that
 Theta* shares its coordinates, start and goal cells, and movement rule with
-A*, JPS, and the MovingAI scenarios. A segment between two cell centres has
+A*, JPS, and the MovingAI scenarios. A segment between two cell centers has
 \emph{line of sight} when
 \begin{enumerate}
   \item every cell whose interior the segment crosses is free, and
@@ -48,12 +48,12 @@ diagonal step passes through exactly one corner, whose four cells are the two
 endpoints and the two cardinal cells that the grid model requires to be free.
 Rule~2 is stricter than the original definition, which lets a segment touch the
 corner of a blocked cell and even pass between two diagonally touching blocked
-cells \cite[Sec.~2 and Appendix~A]{daniel2010theta}. Our Theta* therefore
+cells \cite[Section~2 and Appendix~A]{daniel2010theta}. Our Theta* therefore
 solves a slightly more constrained problem, and its path lengths are not
 directly comparable with the tables in that paper.
 
 We test line of sight by walking the cells crossed by the segment
-(an Amanatides--Woo traversal \cite{amanatides1987fast}). From a cell centre,
+(an Amanatides--Woo traversal \cite{amanatides1987fast}). From a cell center,
 the segment meets its \(i\)-th vertical grid line at
 \(t=(2i+1)/(2|\Delta x|)\) and its \(j\)-th horizontal grid line at
 \(t=(2j+1)/(2|\Delta y|)\). Comparing the integers \((2i+1)|\Delta y|\) and
@@ -68,7 +68,7 @@ matches the runner's independent check.
 
 \par\medskip\noindent\hrule\smallskip
 % \captionof leaves \parskip at 0, so keep it inside a group.
-{\captionof{algorithm}{Basic Theta* (cell centres, no corner cutting)}
+{\captionof{algorithm}{Basic Theta* (cell centers, no corner cutting)}
 \label{alg:theta}}
 \vspace{-4pt}\hrule\smallskip
 {\begin{algorithmic}[1]
@@ -82,7 +82,7 @@ matches the runner's independent check.
         \If{$s = s_{goal}$} \Return path obtained by following $\mathit{parent}$ from $s_{goal}$
         \EndIf
         \State $\mathit{CLOSED} \gets \mathit{CLOSED} \cup \{s\}$
-        \For{each $s' \in \mathrm{Neighbours}_8(s) \setminus \mathit{CLOSED}$}
+        \For{each $s' \in \mathrm{Neighbors}_8(s) \setminus \mathit{CLOSED}$}
           \State \Call{UpdateVertex}{$s, s'$}
         \EndFor
       \EndWhile

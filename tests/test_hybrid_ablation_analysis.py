@@ -112,6 +112,12 @@ class AnalysisTest(unittest.TestCase):
         self.assertAlmostEqual(rows[("S", "long")]["gap_mean"], 9.75)
         self.assertEqual(rows[("S+R", "long")]["optimal"], 4)
 
+    def test_summary_reports_a_95_percent_margin_for_the_mean_gap(self):
+        rows = {(r["variant"], r["group"]): r for r in summarize(self.ablation)}
+        self.assertIsNone(rows[(PLAIN, "long")]["gap_margin"])
+        self.assertGreaterEqual(rows[("S", "long")]["gap_margin"], 0.0)
+        self.assertIn("\\pm", render_summary(summarize(self.ablation)))
+
     def test_preparation_effect_compares_start_and_final_path(self):
         rows = preparation_effect(self.ablation, "long")
         row = next(r for r in rows if r["variant"] == "S")

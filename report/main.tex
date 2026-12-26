@@ -1,6 +1,19 @@
 \documentclass[11pt,a4paper]{article}
 \input{config/preamble}
 
+% The number "Appendix A" is wider than the usual section number, so the table of
+% contents gets a wider number box for the appendix entries.
+\makeatletter
+\newcommand*\l@appsection[2]{%
+  \addpenalty\@secpenalty\addvspace{1.0em \@plus\p@}%
+  \setlength\@tempdima{7.4em}%
+  \begingroup\parindent\z@ \rightskip\@pnumwidth \parfillskip-\@pnumwidth
+    \leavevmode\bfseries \advance\leftskip\@tempdima \hskip-\leftskip
+    #1\nobreakspace\hfil\nobreak\hb@xt@\@pnumwidth{\hss #2}\par
+  \endgroup}
+\newcommand*\appendixtoc{\let\l@section\l@appsection}
+\makeatother
+
 \begin{document}
 \input{config/cover}
 
@@ -29,10 +42,36 @@
 \bibliography{references}
 
 \appendix
+\renewcommand{\thesection}{Appendix~\Alph{section}}
+\renewcommand{\thesubsection}{\Alph{section}.\arabic{subsection}}
+\addtocontents{toc}{\string\appendixtoc}
 \section{Contributions and AI Usage Declaration}
-% TODO (Team Leader): Table of member responsibilities (code / report / video) and % contribution.
+
+\subsection{Work Division}
+\label{sec:work-division}
+
+Table~\ref{tab:work-division} lists what each member did for the code, the report and the video. Every member also wrote the tests for their own code.
+
+\begin{table}[H]
+  \centering
+  \caption{Work division and contribution of each member.}
+  \label{tab:work-division}
+  \tablefont
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.3cm}r@{}}
+    \toprule
+    Member & Code & Report & Video & Share \\
+    \midrule
+    Do Tin Nghia & Grid, heuristics, A*, Weighted A*, JPS & Section~\ref{sec:problem}, Sections~\ref{sec:astar}--\ref{sec:jps}, \ref{sec:astar-correctness}--\ref{sec:astar-complexity} and~\ref{sec:p1-ablation} & A*, Weighted A*, JPS & 20\% \\
+    Nguyen Sy Thanh & Geometry functions, Theta*, figures and animations & Sections~\ref{sec:theta} and~\ref{sec:theta-analysis} & Theta* & 20\% \\
+    Dang Bao Tin & MAX--MIN ACO solver & Sections~\ref{sec:intro-metaheuristics}, \ref{sec:aco-algorithm}, \ref{sec:aco-analysis} and~\ref{sec:p3-aco-tuning} & ACO & 20\% \\
+    Doan Nguyen Bao An & MovingAI loader, shared result types, experiment runner, statistics, plots & Section~\ref{sec:experiments} & Benchmark results & 20\% \\
+    Nguyen Ho Tien Dat & Hybrid ACO--A* solver, its tuning and ablation scripts & Section~\ref{sec:hybrid}, Sections~\ref{sec:nfl} and~\ref{sec:limits} & Hybrid ACO--A* extension & 20\% \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 
 \input{section/08_ai_declaration}
-% TODO (other members): add your own subsubsection to section/08_ai_declaration.tex, before "Responsibility for the Results".
+% TODO (other members): add your own subsubsection to section/08_ai_declaration.tex, after Dang Bao Tin's and before "Responsibility for the Results" (report order).
 
 \end{document}

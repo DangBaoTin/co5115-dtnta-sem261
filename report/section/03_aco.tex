@@ -1,5 +1,4 @@
-% MAX-MIN Ant Colony Optimization on 2D Grids (Owner: P3). Included from 03_algorithms.tex.
-\clearpage
+% MAX-MIN Ant Colony Optimization on 2D Grids. Included from 03_algorithms.tex.
 \subsection{Ant Colony Optimization on 2D Grids (MAX--MIN Ant System)}
 \label{sec:aco-algorithm}
 
@@ -19,7 +18,7 @@ Salesman Problem (TSP) on complete graphs, where every ant builds a
 Hamiltonian tour over all cities and heuristic desirability is the inverse
 edge length. Adapting MMAS to 2D grid shortest-path planning
 (Problem~\ref{prob:grid-shortest-path}, Definition~\ref{def:grid-graph})
-introduces three structural differences that directly shape our solver
+introduces three structural differences that shape our solver
 (\code{src/algorithms/aco.py}):
 \begin{enumerate}
     \item \textbf{Sparse, variable-length walks with dead-ends:} Unlike a
@@ -35,7 +34,7 @@ introduces three structural differences that directly shape our solver
     \item \textbf{Goal-directed rather than edge-length heuristic:} Because
     all cardinal grid steps cost \(1\) and all diagonal steps cost \(\sqrt{2}\),
     inverse edge length provides almost no directional guidance toward \(g\).
-    Plain ACO therefore replaces it with inverse straight-line distance to the
+    Plain ACO instead uses inverse straight-line distance to the
     goal.
 \end{enumerate}
 
@@ -56,11 +55,11 @@ finite and numerically well-conditioned even for large \(\beta\).
 Deliberately ignoring walls reflects a general-purpose metaheuristic with
 minimal domain knowledge and exposes why ants struggle in cluttered maps and
 room bottlenecks compared with A*. Setting \(\beta = 0\) disables the
-heuristic entirely (\(\eta^{\beta} \equiv 1\)) for our ablation study.
+heuristic entirely (\(\eta^{\beta} \equiv 1\)) in our ablation.
 
 During an ant walk, ant \(k\) maintains a tabu set \(\mathcal{T}_k\) of cells
 already visited in the current walk. At cell \(u\), let
-\(\mathcal{N}_u^k = \{v \in \mathrm{Neighbours}_8(u) : v \notin \mathcal{T}_k\}\)
+\(\mathcal{N}_u^k = \{v \in \mathrm{Neighbors}_8(u) : v \notin \mathcal{T}_k\}\)
 be its unvisited legal neighbors. If \(\mathcal{N}_u^k \neq \emptyset\), ant
 \(k\) selects its next cell \(v \in \mathcal{N}_u^k\) using the
 \emph{random-proportional rule}:
@@ -76,8 +75,7 @@ pheromone trails and heuristic desirability. If all candidates have zero
 heuristic weight (e.g., if a custom \code{hint\_fn} marks all neighbors
 unreachable with \(+\infty\)), the ant falls back to a uniform random choice
 over \(\mathcal{N}_u^k\). If \(\mathcal{N}_u^k = \emptyset\) (dead-end) or
-the walk reaches \(L_{\max}\) steps without hitting \(g\), the walk terminates
-as a failed evaluation.
+the walk reaches \(L_{\max}\) steps without hitting \(g\), the walk fails.
 
 \paragraph{MMAS pheromone update.}
 After all \(m\) ants in an iteration complete their walks, the best valid path
@@ -121,9 +119,9 @@ its linear-time loop-removal subroutine as implemented in
       \State $u \gets s$;\quad $P_k \gets [s]$;\quad $\mathcal{T}_k \gets \{s\}$
       \For{$\mathit{step} = 0, \dots, L_{\max} - 1$}
         \If{$(\mathit{step} \bmod 64 = 0)$ \textbf{and} $\text{elapsed} \ge T_{\max}$} \textbf{break} \EndIf
-        \State $\mathcal{N}_u^k \gets \{v \in \mathrm{Neighbours}_8(u) : v \notin \mathcal{T}_k\}$
+        \State $\mathcal{N}_u^k \gets \{v \in \mathrm{Neighbors}_8(u) : v \notin \mathcal{T}_k\}$
         \If{$\mathcal{N}_u^k = \emptyset$} \textbf{break} \Comment{dead-end} \EndIf
-        \State Sample $v \in \mathcal{N}_u^k$ with probability $p_{uv}^k$ from Eq.~\eqref{eq:aco-transition} using $\mathit{rng}$
+        \State Sample $v \in \mathcal{N}_u^k$ with probability $p_{uv}^k$ from Equation~\eqref{eq:aco-transition} using $\mathit{rng}$
         \State $u \gets v$;\quad append $u$ to $P_k$;\quad $\mathcal{T}_k \gets \mathcal{T}_k \cup \{u\}$
         \If{$u = g$} \textbf{break} \EndIf
       \EndFor
@@ -142,7 +140,7 @@ its linear-time loop-removal subroutine as implemented in
     \If{$P_{\mathrm{iter}} \neq \emptyset$ \textbf{and} $L_{\mathrm{iter}} < L^{*}$} \Comment{strict inequality~\cite{stutzle2002convergence}}
       \State $P^{*} \gets P_{\mathrm{iter}}$;\quad $L^{*} \gets L_{\mathrm{iter}}$;\quad append $(\text{elapsed}, L^{*})$ to $\mathit{history}$
     \EndIf
-    \State Update $\tau$ via Eq.~\eqref{eq:aco-update} (evaporate by $1-\rho$, deposit $Q / L(P_{\mathrm{dep}})$, clip to $[\tau_{\min}, \tau_{\max}]$)
+    \State Update $\tau$ via Equation~\eqref{eq:aco-update} (evaporate by $1-\rho$, deposit $Q / L(P_{\mathrm{dep}})$, clip to $[\tau_{\min}, \tau_{\max}]$)
   \EndWhile
   \State \Return $(P^{*}, L^{*}, \mathit{evals}, \mathit{history})$
 \EndFunction
@@ -152,7 +150,7 @@ its linear-time loop-removal subroutine as implemented in
   \State $\mathit{last}[c] \gets \max\{i : P[i] = c\}$ for all $c \in P$ \Comment{single $O(\abs{P})$ pass}
   \State $P' \gets [P[0]]$;\quad $i \gets 0$
   \While{$i < \abs{P} - 1$}
-    \State $j \gets \max\bigl(\{i + 1\} \cup \{\mathit{last}[v] : v \in \mathrm{Neighbours}_8(P[i]) \cap P,\; \mathit{last}[v] > i\}\bigr)$
+    \State $j \gets \max\bigl(\{i + 1\} \cup \{\mathit{last}[v] : v \in \mathrm{Neighbors}_8(P[i]) \cap P,\; \mathit{last}[v] > i\}\bigr)$
     \State $i \gets j$;\quad append $P[i]$ to $P'$
   \EndWhile
   \State \Return $P'$
@@ -197,7 +195,7 @@ clean integration with the team's runner and hybrid extension:
     \code{perf\_counter()} every 64 steps (\code{step \& 63 == 0}) and skips
     post-iteration local search once the deadline is reached.
     \item \textbf{Plug-in architecture for Hybrid ACO--A* (Section~\ref{sec:hybrid}):}
-    To let Person~4 toggle each A* ingredient without duplicating or
+    To let the hybrid extension toggle each A* component without duplicating or
     monkey-patching ACO, \code{aco.solve} exposes three optional hooks that
     default to \code{None} in plain ACO:
     (a)~\code{hint\_fn} (callable \code{(cell, goal) -> dist} or precomputed
@@ -220,19 +218,28 @@ separate tuning set (Section~\ref{sec:p3-aco-tuning}).
     (\code{src/algorithms/aco.py}).}
     \label{tab:aco-params}
     \tablefont
-    \begin{tabular}{@{}llllp{5.5cm}@{}}
+    \begin{tabular}{@{}llllP{5.5cm}@{}}
         \toprule
         \textbf{Symbol} & \textbf{Parameter} & \textbf{Default} & \textbf{Tuned} & \textbf{Role} \\
         \midrule
-        \(\alpha\) & \code{alpha} & \(1.0\) & \(2.0\) & Pheromone trail exponent in Eq.~\eqref{eq:aco-transition}. \\
+        \(\alpha\) & \code{alpha} & \(1.0\) & \(2.0\) & Pheromone trail exponent in Equation~\eqref{eq:aco-transition}. \\
+        \midrule[0.25pt]
         \(\beta\) & \code{beta} & \(2.0\) & \(8.0\) & Heuristic desirability exponent (\(\beta = 0\) disables hint). \\
+        \midrule[0.25pt]
         \(\rho\) & \code{rho} & \(0.1\) & \(0.05\) & Global pheromone evaporation rate in \((0, 1)\). \\
+        \midrule[0.25pt]
         \(m\) & \code{num\_ants} & \(20\) & \(20\) & Ants constructed per iteration before pheromone update. \\
+        \midrule[0.25pt]
         \(\tau_{\min}, \tau_{\max}\) & \code{tau\_min}, \code{tau\_max} & \(0.01, 1.0\) & \(0.01, 1.0\) & Strict MMAS lower and upper pheromone bounds. \\
+        \midrule[0.25pt]
         \(Q\) & \code{q} & \(1.0\) & \(1.0\) & Pheromone deposit scale (\(\Delta\tau = Q / L\)). \\
+        \midrule[0.25pt]
         \(L_{\max}\) & \code{max\_steps} & auto & auto & Step cap: \(\min(WH, \max(2(W+H), \lfloor 6\,h_{\mathrm{oct}}(s,g)\rfloor, 64))\). \\
+        \midrule[0.25pt]
         --- & \code{hint\_fn} & \code{None} & \code{None} & Slot~(a): wall-aware distance callable or \((H,W)\) array. \\
+        \midrule[0.25pt]
         --- & \code{initial\_pheromone} & \code{None} & \code{None} & Slot~(b): pre-seeded \((H,W,8)\) pheromone array. \\
+        \midrule[0.25pt]
         --- & \code{local\_search\_fn} & \code{None} & \code{None} & Slot~(c): iteration-best path repair callback. \\
         \bottomrule
     \end{tabular}

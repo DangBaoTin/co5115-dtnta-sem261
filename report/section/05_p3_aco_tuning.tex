@@ -1,4 +1,4 @@
-% ACO parameter tuning and beta=0 ablation (Owner: P3). Included from 05_experiments.tex.
+% ACO parameter tuning and beta=0 ablation. Included from 05_experiments.tex.
 \subsection{ACO Parameter Tuning and \(\beta = 0\) Ablation}
 \label{sec:p3-aco-tuning}
 
@@ -25,7 +25,7 @@ unweighted Octile A* reference (\code{experiments/configs/aco\_tuning.json}):
     controls how strongly ants exploit reinforced trails versus uniform
     exploration.
     \item \textbf{Evaporation rate \(\rho \in \{0.05, 0.10, 0.20, 0.50\}\):}
-    controls trail memory persistence across iterations.
+    controls how long trails persist.
     \item \textbf{Colony size \(m \in \{10, 20, 40\}\):}
     under a fixed evaluation budget, varies the number of pheromone-update
     iterations (\(\lceil E_{\max} / m \rceil \in \{200, 100, 50\}\)).
@@ -122,7 +122,7 @@ Figure~\ref{fig:aco-sensitivity}:
     (\(\alpha = 0.5\)) to 10.64\% (\(\alpha = 2.0\)).
     \item \textbf{Slow evaporation (\(\rho = 0.05\)) prevents forgetting rare
     successes:} When many ants fail in dead-ends, aggressive evaporation
-    (\(\rho = 0.50\)) erases newly discovered corridors before subsequent ants
+    (\(\rho = 0.50\)) erases new corridors before later ants
     can refine them, worsening median gap from 16.84\% (\(\rho = 0.05\)) to
     27.01\% (\(\rho = 0.50\)).
     \item \textbf{Colony size \(m\) trades quality against \(\Theta(N)\) sweep
@@ -141,14 +141,14 @@ and passed to both the main benchmark (Section~\ref{sec:p5-results}) and the
 Hybrid ACO--A* study (Section~\ref{sec:hybrid-tuning}). As with any OFAT
 study, this procedure does not explore full multi-way interactions and uses a
 smaller budget (\(2{,}000\) walks / \(2\,\text{s}\)) than the main run
-(\(10{,}000\) walks / \(5\,\text{s}\)) to keep tuning tractable.
+(\(10{,}000\) walks / \(5\,\text{s}\)) to keep tuning cheap.
 
 \paragraph{30-seed \(\beta = 0\) heuristic ablation.}
 Mirroring Dorigo and Gambardella's classic heuristic ablation on
-TSP~\cite{dorigo1997ant} (their Fig.~9), we ran a 30-seed paired ablation
+TSP~\cite{dorigo1997ant} (their Figure~9), we ran a 30-seed paired ablation
 (\code{seeds 0..29}, \code{experiments/configs/aco\_ablation\_beta0.json})
 comparing the tuned solver (\(\alpha = 2.0, \beta = 8.0, \rho = 0.05, m = 20\))
-against the identical solver with the heuristic turned off (\(\beta = 0.0\))
+against the same solver with the heuristic off (\(\beta = 0.0\))
 across the five tuning maps (\code{short}: case~30; \code{near}: cases
 100--101; \code{medium}: case~500; budget \(2{,}000\) walks / \(2.0\,\text{s}\)).
 

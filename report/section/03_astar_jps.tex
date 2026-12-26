@@ -1,4 +1,4 @@
-% A*, Weighted A*, and JPS (Owner: P1). Included from 03_algorithms.tex.
+% A*, Weighted A*, and JPS. Included from 03_algorithms.tex.
 \subsection{A* and Weighted A*}
 \label{sec:astar}
 
@@ -27,14 +27,14 @@ Varying the single parameter \(w\) smoothly spans three classical search
 regimes within one unified solver:
 \begin{itemize}
     \item \textbf{Uninformed search (\(w = 0\), or equivalently \(h \equiv 0\)):}
-    \(f_0(u) = g(u)\), reducing the algorithm to Dijkstra's algorithm, which
+    \(f_0(u) = g(u)\), reducing A* to Dijkstra's algorithm, which
     expands cells strictly in order of increasing distance from
     \(s_{\mathrm{start}}\).
     \item \textbf{Exact informed search (\(w = 1\)):}
     \(f_1(u) = g(u) + h(u)\), yielding standard A*. When \(h\) is admissible
     and consistent (proved in the Algorithm Analysis section), A* is guaranteed
     to return an optimal 8-connected path of exact length \(L_{A^*}\) while
-    focusing search toward \(s_{\mathrm{goal}}\).
+    guiding search toward \(s_{\mathrm{goal}}\).
     \item \textbf{Bounded-suboptimal search (\(w > 1\)):} Inflating the
     heuristic biases the priority queue aggressively toward
     \(s_{\mathrm{goal}}\), trading strict optimality for dramatic reductions in
@@ -61,12 +61,14 @@ interpretations.
     for 8-connected grid search.}
     \label{tab:heuristics}
     \tablefont
-    \begin{tabular}{@{}lp{4.7cm}p{5.8cm}@{}}
+    \begin{tabular}{@{}lP{4.7cm}P{5.8cm}@{}}
         \toprule
         \textbf{Heuristic} & \textbf{Formula \(h(u, s_{\mathrm{goal}})\)} & \textbf{Geometric interpretation} \\
         \midrule
         Zero (\code{zero}) & \(0\) & No geometric guidance; reduces A* to Dijkstra's algorithm. \\
+        \midrule[0.25pt]
         Euclidean (\code{euclidean}) & \(\sqrt{\Delta x^2 + \Delta y^2}\) & Straight-line distance in \(\R^2\); ignores the \(45^\circ\) movement restriction. \\
+        \midrule[0.25pt]
         Octile (\code{octile}) & \(\abs{\Delta x - \Delta y} + \sqrt{2}\,\min(\Delta x, \Delta y)\) & Exact shortest distance on an obstacle-free 8-connected grid (\(\min(\Delta x, \Delta y)\) diagonal steps plus \(\abs{\Delta x - \Delta y}\) cardinal steps). \\
         \bottomrule
     \end{tabular}
@@ -117,7 +119,7 @@ implemented in \code{src/algorithms/astar.py}.
           \Return $\mathrm{ReconstructPath}(\mathit{parent}, s_{\mathrm{goal}})$
         \EndIf
         \State $\mathit{CLOSED} \gets \mathit{CLOSED} \cup \{u\}$;\quad $\mathit{expanded} \gets \mathit{expanded} + 1$
-        \For{each $(v, c(u, v)) \in \mathrm{Neighbours}_8(u)$}
+        \For{each $(v, c(u, v)) \in \mathrm{Neighbors}_8(u)$}
           \If{$v \in \mathit{CLOSED}$} \textbf{continue}
           \EndIf
           \State $g_{\mathrm{cand}} \gets g(u) + c(u, v)$
@@ -205,7 +207,7 @@ ever needs to turn near obstacle corners or upon aligning with the goal.
     online by advancing diagonally until an orthogonal probe scan detects a
     jump point---here \((4, 1)\), whose horizontal scan discovers
     \(G\)---expanding only 2 jump points (\((1, 4)\) and \((4, 1)\)) instead
-    of stepping through intermediate cells.}
+    of stepping through cells.}
     \label{fig:path-symmetry}
 \end{figure}
 
@@ -382,8 +384,8 @@ in \code{src/algorithms/jps.py}.
     \(\mathrm{UnrollPath}\) interpolates each straight or diagonal jump segment
     step-by-step along \((\operatorname{sgn}(\Delta x), \operatorname{sgn}(\Delta y))\)
     and computes \(L(P)\) with \code{math.fsum}. JPS therefore outputs a
-    complete cell-by-cell 8-connected path indistinguishable in format and
-    validity from A*'s output.
+    complete cell-by-cell path indistinguishable in format and
+    validity from the A* path.
     \item \textbf{Amortized timeout polling:} Because expanding a single jump
     point can scan hundreds of grid cells across open space, JPS checks
     \code{budget.max\_time} every 64 jump-point expansions

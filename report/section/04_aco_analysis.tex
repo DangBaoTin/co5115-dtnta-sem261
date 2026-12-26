@@ -1,6 +1,5 @@
-% MAX-MIN ACO analysis: correctness, convergence, complexity (Owner: P3).
+% MAX-MIN ACO analysis: correctness, convergence, complexity.
 % Included from 04_algorithm_analysis.tex.
-\clearpage
 \subsection{MAX--MIN ACO: Correctness, Convergence, and Complexity}
 \label{sec:aco-analysis}
 
@@ -45,12 +44,12 @@ and \(L^{*} = \infty\), so (2) and (3) hold vacuously.
 
 Assume (1)--(3) hold at iteration \(t - 1\).
 During iteration \(t\), every ant starts at \(s \in V\) and only steps to
-neighbors \(v \in \mathrm{Neighbours}_8(u) \setminus \mathcal{T}_k\).
+neighbors \(v \in \mathrm{Neighbors}_8(u) \setminus \mathcal{T}_k\).
 By Definition~\ref{def:grid-graph}, every transition \(\{u, v\}\) is a legal
 8-connected no-corner-cutting edge in \(E\), and \(\mathcal{T}_k\) guarantees
 no repeated vertices.
 If ant \(k\) reaches \(g\), \textsc{RemoveLoops} replaces each skipped subpath
-\(P_k[i \dots j]\) (\(j > i\)) only when \(P_k[j] \in \mathrm{Neighbours}_8(P_k[i])\),
+\(P_k[i \dots j]\) (\(j > i\)) only when \(P_k[j] \in \mathrm{Neighbors}_8(P_k[i])\),
 so every step of the returned path \(P'_k\) remains an edge of \(E\).
 If \(j = i + 1\), the edge is unchanged; if \(j \ge i + 2\), the replaced
 subpath contains at least two steps of total cost \(\ge 2 \cdot 1 = 2\),
@@ -59,7 +58,7 @@ whereas the single replacement edge has cost at most \(\sqrt{2} < 2\), so
 strictly shortens any path containing an adjacent detour.
 Next, \(P^{*}\) is updated only when \(L_{\mathrm{iter}} < L^{*}\) (strict
 inequality), preserving (2) and (3).
-Finally, Eq.~\eqref{eq:aco-update} applies \code{np.clip(tau, tau\_min, tau\_max)}
+Finally, Equation~\eqref{eq:aco-update} applies \code{np.clip(tau, tau\_min, tau\_max)}
 after evaporation and deposit, restoring (1).
 \end{proof}
 
@@ -79,11 +78,10 @@ the ratio \(L^{*} / L_{A^{*}}\) has no finite worst-case bound independent of
 and increments \(\mathit{evals}\) by \(1\). If \(E_{\max} < \infty\), the
 outer loop executes at most \(\lceil E_{\max} / m \rceil\) iterations. If
 \(T_{\max} < \infty\), both the outer loop and every 64th step of the inner
-walk check \(\text{elapsed} \ge T_{\max}\), ensuring finite wall-clock
-termination.
+walk check \(\text{elapsed} \ge T_{\max}\), bounding the run time.
 
 \emph{No bounded-time guarantee.} Because every transition in
-Eq.~\eqref{eq:aco-transition} is sampled randomly, an ant can with positive
+Equation~\eqref{eq:aco-transition} is sampled randomly, an ant can with positive
 probability enter a dead-end (empty \(\mathcal{N}_u^k\)) or exhaust \(L_{\max}\)
 steps on every single walk up to \(E_{\max}\), yielding \(P^{*} = \emptyset\)
 even when a path exists. Likewise, if only a single long valid detour of
@@ -171,7 +169,7 @@ fast convergence. Two observations reveal its practical weakness on
     \item \emph{No better worst-case guarantee than pure random search:}
     Even uniform random walks (\(\alpha = \beta = 0\), where
     \(\hat{p}_{\min} = 1/8\)) satisfy \(1 - (1 - 8^{-\ell})^{t} \to 1\)!
-    Indeed, Eq.~\eqref{eq:aco-pmin} is maximized when
+    Indeed, Equation~\eqref{eq:aco-pmin} is maximized when
     \(\tau_{\max}/\tau_{\min} = 1\), because the worst-case proof must assume
     pheromone trails can mislead ants away from \(P_{\mathrm{opt}}\)
     (\cite{stutzle2002convergence}, Section~IV-A).
@@ -182,7 +180,7 @@ fast convergence. Two observations reveal its practical weakness on
     \(\eta(v, g) = 1/(d + 0.1)\) differs by only
     \(\frac{201.1}{199.1} \approx 1.01\) between stepping toward versus away
     from \(g\); even at \(\beta = 8\), \((1.01)^8 \approx 1.08\), which is
-    barely above uniform noise. Combined with obstacle pockets that pull
+    barely above uniform noise. With obstacle pockets that pull
     Euclidean-guided ants straight into walls, ants exhaust their tabu
     neighborhoods in dead-ends long before crossing 200--400 cells.
 \end{enumerate}
@@ -206,14 +204,18 @@ limit. Table~\ref{tab:aco-ds} summarizes the concrete data structures in
     \label{tab:aco-ds}
     \tablefont
     \setlength{\tabcolsep}{5pt}
-    \begin{tabular}{@{}p{3.0cm}p{3.6cm}p{4.1cm}p{3.1cm}@{}}
+    \begin{tabular}{@{}P{3.0cm}P{3.6cm}P{4.1cm}P{3.1cm}@{}}
         \toprule
         \textbf{Data structure} & \textbf{Concrete implementation} & \textbf{Role} & \textbf{Cost / operation} \\
         \midrule
         Pheromone tensor (\code{tau}) & Dense \code{np.ndarray} of shape \((H, W, 8)\), \code{float64} & Store directed edge pheromones; vectorized evaporation and clipping & \(O(1)\) indexing; \(O(N)\) full-grid evaporation/clip \\
+        \midrule[0.25pt]
         Neighbor cache (\code{neighbours\_cache}) & Hash map \code{dict[Cell, list]} & Memoize legal 8-connected neighbors from \code{Grid.neighbours} & \(O(1)\) amortized lookup (\(\le 8\) neighbors) \\
+        \midrule[0.25pt]
         Heuristic cache (\code{eta\_pow\_cache}) & Hash map \code{dict[Cell, float]} & Memoize \([\eta(v, g)]^{\beta}\) per discovered cell & \(O(1)\) amortized lookup \\
+        \midrule[0.25pt]
         Per-ant tabu \& path (\code{visited}, \code{path}) & Hash set \code{set[Cell]} and \code{list[Cell]} & Prevent revisits during one walk and record candidate path & \(O(1)\) expected membership and append \\
+        \midrule[0.25pt]
         Loop-removal map (\code{last\_index}) & Hash map \code{dict[Cell, int]} & Map each path cell to its furthest index for shortcutting & \(O(\abs{P})\) build; \(O(1)\) lookup per neighbor \\
         \bottomrule
     \end{tabular}
@@ -271,12 +273,12 @@ observations from Section~\ref{sec:experiments}:
     \(\Theta(N)\) evaporation/clamping sweeps (from 50 to 200), doubling
     median runtime from \(0.15\,\text{s}\) to \(0.30\,\text{s}\) exactly as
     predicted by the \(\frac{E_{\max}}{m} N\) term.
-    \item \emph{Profiling hotspots:} In P5's \code{cProfile} breakdown
+    \item \emph{Profiling hotspots:} In the \code{cProfile} breakdown
     (Table~\ref{tab:p5-profile}), \code{aco.solve} accounts for 2.73--2.96\,s
     of self time out of 4.67--5.00\,s total on \(512 \times 512\) medium
     cases, confirming that the pure-Python inner ant-walk loop dominates
-    runtime once neighbor and heuristic lookups are cached.
-    \item \emph{Peak memory footprint:} P5 measured a median peak working set
+    runtime once lookups are cached.
+    \item \emph{Peak memory footprint:} The main benchmark measured a median peak working set
     of 57.76\,MiB for ACO versus 39.71\,MiB for A* across the 126 main
     \(512 \times 512\) cases (Section~\ref{sec:experiments}). The
     \(\approx 18\,\text{MiB}\) increment matches our \(512 \times 512 \times 8\)
