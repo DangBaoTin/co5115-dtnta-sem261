@@ -1,0 +1,285 @@
+% MAX-MIN ACO analysis: correctness, convergence, complexity (Owner: P3).
+% Included from 04_algorithm_analysis.tex.
+\clearpage
+\subsection{MAX--MIN ACO: Correctness, Convergence, and Complexity}
+\label{sec:aco-analysis}
+
+Unlike A*, Weighted A*, and JPS (Section~\ref{sec:astar-correctness}), which
+provide deterministic completeness and exact or bounded-suboptimal guarantees
+in polynomial time, Ant Colony Optimization is a stochastic metaheuristic.
+In this subsection we establish the structural invariants and termination of
+Algorithm~\ref{alg:grid-mmas}, prove its asymptotic convergence in value via
+St{\"u}tzle and Dorigo~\cite{stutzle2002convergence}, explain quantitatively
+why that asymptotic guarantee is weak on large 2D grids, and derive its time
+and space complexity from the concrete data structures in
+\code{src/algorithms/aco.py}.
+
+\paragraph{Invariants, soundness, and termination.}
+
+\begin{lemma}[Loop Invariants and Path Validity of Grid-MMAS]
+\label{lem:aco-inv}
+At the end of every iteration \(t \ge 0\) of the \textbf{while} loop in
+Algorithm~\ref{alg:grid-mmas} (with \code{local\_search\_fn} returning only
+valid paths, or set to \code{None}), the following three invariants hold:
+\begin{enumerate}
+    \item \emph{Pheromone boundedness:}
+    \(0 < \tau_{\min} \le \tau[y, x, d] \le \tau_{\max} < \infty\) for every
+    cell \((x, y)\) and direction \(d \in \{0, \dots, 7\}\).
+    \item \emph{Path validity and shortcut soundness:} Whenever
+    \(P^{*} \neq \emptyset\), \(P^{*}\) is a valid simple 8-connected path
+    from \(s\) to \(g\) in \(G\) (no walls, no corner cutting) of exact length
+    \(L^{*} = L(P^{*}) \ge L_{A^{*}}\). Moreover, \textsc{RemoveLoops} never
+    invalidates a valid path and never increases its length.
+    \item \emph{Incumbent monotonicity:} \(L^{*}\) is non-increasing across
+    iterations, and every entry appended to \(\mathit{history}\) has a
+    strictly smaller length than the previous entry.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on the iteration counter \(t\).
+At initialization (\(t = 0\)), either \(\tau\) is filled with \(\tau_{\max}\)
+or the user-supplied \code{initial\_pheromone} is defensively copied and
+clipped to \([\tau_{\min}, \tau_{\max}]\), establishing (1); \(P^{*} = \emptyset\)
+and \(L^{*} = \infty\), so (2) and (3) hold vacuously.
+
+Assume (1)--(3) hold at iteration \(t - 1\).
+During iteration \(t\), every ant starts at \(s \in V\) and only steps to
+neighbors \(v \in \mathrm{Neighbours}_8(u) \setminus \mathcal{T}_k\).
+By Definition~\ref{def:grid-graph}, every transition \(\{u, v\}\) is a legal
+8-connected no-corner-cutting edge in \(E\), and \(\mathcal{T}_k\) guarantees
+no repeated vertices.
+If ant \(k\) reaches \(g\), \textsc{RemoveLoops} replaces each skipped subpath
+\(P_k[i \dots j]\) (\(j > i\)) only when \(P_k[j] \in \mathrm{Neighbours}_8(P_k[i])\),
+so every step of the returned path \(P'_k\) remains an edge of \(E\).
+If \(j = i + 1\), the edge is unchanged; if \(j \ge i + 2\), the replaced
+subpath contains at least two steps of total cost \(\ge 2 \cdot 1 = 2\),
+whereas the single replacement edge has cost at most \(\sqrt{2} < 2\), so
+\(L(P'_k) < L(P_k)\). Thus \textsc{RemoveLoops} preserves validity and
+strictly shortens any path containing an adjacent detour.
+Next, \(P^{*}\) is updated only when \(L_{\mathrm{iter}} < L^{*}\) (strict
+inequality), preserving (2) and (3).
+Finally, Eq.~\eqref{eq:aco-update} applies \code{np.clip(tau, tau\_min, tau\_max)}
+after evaporation and deposit, restoring (1).
+\end{proof}
+
+\begin{theorem}[Guaranteed Termination and Absence of Bounded-Time Guarantees]
+\label{thm:aco-term}
+For any finite grid \(G\) and any budget \(B = (E_{\max}, T_{\max})\) with at
+least one finite limit, Algorithm~\ref{alg:grid-mmas} terminates in finite
+time. However, for any finite budget \(B\), plain ACO provides \textbf{neither
+completeness nor bounded suboptimality}: on connected graphs it may return
+\(P^{*} = \emptyset\) (\code{success=False}), and when \(P^{*} \neq \emptyset\)
+the ratio \(L^{*} / L_{A^{*}}\) has no finite worst-case bound independent of
+\(L_{\max}\).
+\end{theorem}
+
+\begin{proof}
+\emph{Termination.} Each ant walk executes at most \(L_{\max} \le WH\) steps
+and increments \(\mathit{evals}\) by \(1\). If \(E_{\max} < \infty\), the
+outer loop executes at most \(\lceil E_{\max} / m \rceil\) iterations. If
+\(T_{\max} < \infty\), both the outer loop and every 64th step of the inner
+walk check \(\text{elapsed} \ge T_{\max}\), ensuring finite wall-clock
+termination.
+
+\emph{No bounded-time guarantee.} Because every transition in
+Eq.~\eqref{eq:aco-transition} is sampled randomly, an ant can with positive
+probability enter a dead-end (empty \(\mathcal{N}_u^k\)) or exhaust \(L_{\max}\)
+steps on every single walk up to \(E_{\max}\), yielding \(P^{*} = \emptyset\)
+even when a path exists. Likewise, if only a single long valid detour of
+length up to \(\sqrt{2}\,L_{\max}\) is discovered within \(E_{\max}\) walks,
+Algorithm~\ref{alg:grid-mmas} returns that suboptimal path.
+\end{proof}
+
+\paragraph{Asymptotic convergence: meaning of St{\"u}tzle \& Dorigo (2002).}
+Although plain ACO lacks finite-time guarantees, enforcing strict positive
+pheromone bounds places Algorithm~\ref{alg:grid-mmas} inside the class
+\(\mathrm{ACO}_{\tau_{\min}}\) analyzed by St{\"u}tzle and
+Dorigo~\cite{stutzle2002convergence}.
+
+\begin{theorem}[Asymptotic Convergence in Value~\cite{stutzle2002convergence}]
+\label{thm:aco-convergence}
+Suppose \(s\) and \(g\) are connected in \(G\) by at least one optimal simple
+path \(P_{\mathrm{opt}} = (v_0, v_1, \dots, v_\ell)\) with \(\ell \le L_{\max}\),
+and suppose plain ACO runs Algorithm~\ref{alg:grid-mmas} without a finite
+budget (\(E_{\max} = T_{\max} = \infty\)) using \(\tau_{\min} > 0\),
+\(\rho \in (0, 1)\), \(0 < Q < \infty\), and finite \(\alpha, \beta \ge 0\).
+Let \(P^{*}(t)\) denote the probability that Algorithm~\ref{alg:grid-mmas}
+discovers an optimal path at least once within the first \(t\) iterations.
+Then for any \(\epsilon > 0\) there exists \(t_0 < \infty\) such that
+\(P^{*}(t) \ge 1 - \epsilon\) for all \(t \ge t_0\), and asymptotically
+\[
+    \lim_{t \to \infty} P^{*}(t) = 1.
+\]
+\end{theorem}
+
+\begin{proof}
+Let \(D = \max_{u \in V} d_{\mathrm{euclid}}(u, g) \le \sqrt{W^2 + H^2}\) be
+the maximum Euclidean distance to \(g\) on \(G\).
+For every cell \(v \in V\), the plain ACO heuristic satisfies the strictly
+positive finite bounds
+\[
+    0 < \eta_{\min} = \frac{1}{D + \varepsilon}
+    \;\le\; \eta(v, g) \;\le\;
+    \frac{1}{\varepsilon} = \eta_{\max} < \infty.
+\]
+By Lemma~\ref{lem:aco-inv}(1), every directed edge satisfies
+\(0 < \tau_{\min} \le \tau(u, v) \le \tau_{\max}\) at every step of every
+iteration.
+Consider any ant at vertex \(v_i\) along \(P_{\mathrm{opt}}\)
+(\(0 \le i < \ell\)). Because \(P_{\mathrm{opt}}\) is simple, \(v_{i+1}\)
+has not yet been visited and belongs to \(\mathcal{N}_{v_i}^k\), which has
+size at most \(8\). In the worst case, the desired edge \((v_i, v_{i+1})\)
+carries minimum desirability \(\tau_{\min}^{\alpha}\eta_{\min}^{\beta}\) while
+the remaining at most \(7\) legal neighbors carry maximum desirability
+\(\tau_{\max}^{\alpha}\eta_{\max}^{\beta}\). Therefore the probability of
+choosing \(v_{i+1}\) from \(v_i\) is bounded below by the strictly positive
+constant
+\begin{equation}
+    \label{eq:aco-pmin}
+    p_{\min} \;\ge\; \hat{p}_{\min}
+    = \frac{\tau_{\min}^{\alpha}\,\eta_{\min}^{\beta}}
+           {\tau_{\min}^{\alpha}\,\eta_{\min}^{\beta}
+            + 7\,\tau_{\max}^{\alpha}\,\eta_{\max}^{\beta}}
+    \;>\; 0.
+\end{equation}
+Since each transition along \(P_{\mathrm{opt}}\) is sampled independently
+given the current pheromone state, a single ant walk constructs
+\(P_{\mathrm{opt}}\) with probability at least
+\(\hat{p} = \hat{p}_{\min}^{\ell} > 0\).
+Across \(t\) iterations (at least \(t\) independent ant walks; in fact \(mt\)
+walks), the probability of failing to find \(P_{\mathrm{opt}}\) in every walk
+is at most \((1 - \hat{p})^{mt} \le (1 - \hat{p})^{t}\). Hence
+\[
+    P^{*}(t) \;\ge\; 1 - (1 - \hat{p})^{t}
+    \;\xrightarrow{\;t \to \infty\;}\; 1.
+\]
+Note also that, as shown in Section~V-B of~\cite{stutzle2002convergence},
+adding a post-iteration local search (\code{local\_search\_fn}) cannot reduce
+the probability of discovering an optimal path (it only replaces a path when
+cost does not increase), and using strict inequality \(L_{\mathrm{iter}} < L^{*}\)
+prevents pheromone oscillation across tied global optima under global-best
+updates.
+\end{proof}
+
+\begin{remark}[Why Theorem~\ref{thm:aco-convergence} Is a Weak Practical Promise]
+\label{rem:aco-weak-convergence}
+Theorem~\ref{thm:aco-convergence} proves \emph{convergence in value}, not
+fast convergence. Two observations reveal its practical weakness on
+\(512 \times 512\) MovingAI grids:
+\begin{enumerate}
+    \item \emph{No better worst-case guarantee than pure random search:}
+    Even uniform random walks (\(\alpha = \beta = 0\), where
+    \(\hat{p}_{\min} = 1/8\)) satisfy \(1 - (1 - 8^{-\ell})^{t} \to 1\)!
+    Indeed, Eq.~\eqref{eq:aco-pmin} is maximized when
+    \(\tau_{\max}/\tau_{\min} = 1\), because the worst-case proof must assume
+    pheromone trails can mislead ants away from \(P_{\mathrm{opt}}\)
+    (\cite{stutzle2002convergence}, Section~IV-A).
+    \item \emph{Exponential decay in path length and flat-gradient collapse:}
+    On a medium \(512 \times 512\) query with \(\ell \approx 200\), the
+    lower bound \(\hat{p}_{\min}^{\ell}\) is astronomically small. Worse, at
+    distance \(d \approx 200\) from \(g\), the wall-unaware hint
+    \(\eta(v, g) = 1/(d + 0.1)\) differs by only
+    \(\frac{201.1}{199.1} \approx 1.01\) between stepping toward versus away
+    from \(g\); even at \(\beta = 8\), \((1.01)^8 \approx 1.08\), which is
+    barely above uniform noise. Combined with obstacle pockets that pull
+    Euclidean-guided ants straight into walls, ants exhaust their tabu
+    neighborhoods in dead-ends long before crossing 200--400 cells.
+\end{enumerate}
+This explains the sharp empirical divide in Section~\ref{sec:p5-results}:
+A* and JPS exploit problem structure (Problem~\ref{prob:grid-shortest-path} is
+in \(\mathbf{P}\)) to solve all 126 cases optimally in 8--44\,ms, whereas
+plain ACO solves 99.9\% of short cases (\(\ell \approx 14\)) but 0\% of medium
+and long cases within 10{,}000 walks / 5\,s.
+\end{remark}
+
+\paragraph{Time and space complexity linked to data structures.}
+Let \(N = WH\) be the total number of cells in the grid, \(\abs{V} \le N\) the
+number of free cells, \(m\) the colony size, and \(L_{\max}\) the per-ant step
+limit. Table~\ref{tab:aco-ds} summarizes the concrete data structures in
+\code{src/algorithms/aco.py} and their operation costs.
+
+\begin{table}[!ht]
+    \centering
+    \caption{Core data structures in \code{src/algorithms/aco.py} and their
+    per-operation complexities.}
+    \label{tab:aco-ds}
+    \tablefont
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}p{3.0cm}p{3.6cm}p{4.1cm}p{3.1cm}@{}}
+        \toprule
+        \textbf{Data structure} & \textbf{Concrete implementation} & \textbf{Role} & \textbf{Cost / operation} \\
+        \midrule
+        Pheromone tensor (\code{tau}) & Dense \code{np.ndarray} of shape \((H, W, 8)\), \code{float64} & Store directed edge pheromones; vectorized evaporation and clipping & \(O(1)\) indexing; \(O(N)\) full-grid evaporation/clip \\
+        Neighbor cache (\code{neighbours\_cache}) & Hash map \code{dict[Cell, list]} & Memoize legal 8-connected neighbors from \code{Grid.neighbours} & \(O(1)\) amortized lookup (\(\le 8\) neighbors) \\
+        Heuristic cache (\code{eta\_pow\_cache}) & Hash map \code{dict[Cell, float]} & Memoize \([\eta(v, g)]^{\beta}\) per discovered cell & \(O(1)\) amortized lookup \\
+        Per-ant tabu \& path (\code{visited}, \code{path}) & Hash set \code{set[Cell]} and \code{list[Cell]} & Prevent revisits during one walk and record candidate path & \(O(1)\) expected membership and append \\
+        Loop-removal map (\code{last\_index}) & Hash map \code{dict[Cell, int]} & Map each path cell to its furthest index for shortcutting & \(O(\abs{P})\) build; \(O(1)\) lookup per neighbor \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{proposition}[Time and Space Complexity of Algorithm~\ref{alg:grid-mmas}]
+\label{prop:aco-complexity}
+With \(O(1)\)-time heuristic evaluation (plain Euclidean or a precomputed 2D
+distance array) and \code{local\_search\_fn = None}:
+\begin{enumerate}
+    \item \textbf{Per-iteration time:}
+    \(T_{\mathrm{iter}} = O(m \cdot L_{\max} \cdot 8 + N) = O(m \cdot L_{\max} + N)\).
+    \item \textbf{Total time under evaluation budget \(E_{\max}\):}
+    \[
+        T_{\mathrm{ACO}} = O\!\left(E_{\max} \cdot L_{\max}
+        + \left\lceil\frac{E_{\max}}{m}\right\rceil N\right).
+    \]
+    \item \textbf{Total space:}
+    \(S_{\mathrm{ACO}} = O(N + L_{\max}) = O(N)\), dominated by the \(8N\)
+    floating-point pheromone tensor (\(\approx 16\,\text{MB}\) on
+    \(512 \times 512\)) plus \(O(\abs{V_{\mathrm{vis}}}) \subseteq O(N)\)
+    cache entries.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}[Analysis]
+In each iteration, at most \(m\) ants execute at most \(L_{\max}\) steps.
+At each step, looking up \code{neighbours\_cache} and \code{eta\_pow\_cache},
+checking \code{visited}, indexing \code{tau[cy, cx, dir\_idx]}, and performing
+roulette-wheel sampling over at most \(8\) candidates take \(O(1)\) expected
+time.
+If an ant reaches \(g\), \textsc{RemoveLoops} builds \code{last\_index} in
+\(O(\abs{P_k})\) time and inspects at most \(8\) neighbors per retained vertex,
+taking \(O(\abs{P_k}) \subseteq O(L_{\max})\) time; recomputing length with
+\code{math.fsum} also takes \(O(\abs{P_k})\).
+Thus all \(m\) ant walks take \(O(m \cdot L_{\max})\) time.
+At the end of the iteration, \code{tau *= (1 - rho)} and \code{np.clip} touch
+all \(8N\) entries of the tensor in \(\Theta(N)\) time, while depositing
+pheromone along \(P_{\mathrm{dep}}\) takes \(O(\abs{P_{\mathrm{dep}}}) \subseteq O(L_{\max})\).
+Summing over \(\lceil E_{\max} / m \rceil\) iterations gives
+\(T_{\mathrm{ACO}}\).
+For memory, \code{tau} occupies \(8N \times 8\,\text{bytes}\) (\(\Theta(N)\)),
+the two caches store at most one entry per visited free cell (\(O(\abs{V})\)),
+and each ant's \code{visited} set and \code{path} list are discarded after the
+walk and hold at most \(L_{\max} + 1\) cells (\(O(L_{\max})\)).
+\end{proof}
+
+\paragraph{Alignment with empirical measurements.}
+Proposition~\ref{prop:aco-complexity} matches three independent empirical
+observations from Section~\ref{sec:experiments}:
+\begin{itemize}
+    \item \emph{Colony-size runtime trade-off:} Under fixed
+    \(E_{\max} = 2{,}000\) in our tuning sweep (Table~\ref{tab:aco-tuning}),
+    reducing \(m\) from \(40\) to \(10\) quadruples the number of
+    \(\Theta(N)\) evaporation/clamping sweeps (from 50 to 200), doubling
+    median runtime from \(0.15\,\text{s}\) to \(0.30\,\text{s}\) exactly as
+    predicted by the \(\frac{E_{\max}}{m} N\) term.
+    \item \emph{Profiling hotspots:} In P5's \code{cProfile} breakdown
+    (Table~\ref{tab:p5-profile}), \code{aco.solve} accounts for 2.73--2.96\,s
+    of self time out of 4.67--5.00\,s total on \(512 \times 512\) medium
+    cases, confirming that the pure-Python inner ant-walk loop dominates
+    runtime once neighbor and heuristic lookups are cached.
+    \item \emph{Peak memory footprint:} P5 measured a median peak working set
+    of 57.76\,MiB for ACO versus 39.71\,MiB for A* across the 126 main
+    \(512 \times 512\) cases (Section~\ref{sec:experiments}). The
+    \(\approx 18\,\text{MiB}\) increment matches our \(512 \times 512 \times 8\)
+    \code{float64} pheromone tensor (\(16\,\text{MiB}\)) plus small
+    per-query caches.
+\end{itemize}
