@@ -1,4 +1,5 @@
 \section{Conclusion and Limitations}
+\label{sec:conclusion}
 % The key findings of the main benchmark and the overall conclusion go here.
 
 \subsection{No Free Lunch}
@@ -6,20 +7,20 @@
 
 The No Free Lunch theorem of Wolpert and Macready \cite{wolpert1997nfl} says that, averaged over all possible problems, every search algorithm performs equally well. So no algorithm is better than the others on every problem. An algorithm can win only on a group of problems that share some structure, and only by using that structure.
 
-This does not mean that A* and ACO are equal on our problem. Shortest paths on a grid are far from "all possible problems". The map is a graph, the cost of a path is the sum of the costs of its moves, and the octile distance never overestimates the remaining cost. A* uses all of this, and it returns an optimal path in 12 to 31 milliseconds on our medium cases and in 77 to 219 milliseconds on our long cases (Table~\ref{tab:hybrid-setup}). ACO needs only the length of a complete path, so it cannot use this structure, and plain ACO found a path in none of the 180 medium and long runs of the ablation (Table~\ref{tab:ablation-summary}).
+This does not mean that A* and ACO are equal on our problem. Shortest paths on a grid are far from "all possible problems". The map is a graph, the cost of a path is the sum of the costs of its moves, and the octile distance never overestimates the remaining cost. A* uses all of this, and it returns an optimal path in 12 to 31\,ms on our medium cases and in 77 to 219\,ms on our long cases (Table~\ref{tab:hybrid-setup}). ACO needs only the length of a complete path, so it cannot use this structure, and plain ACO found a path in none of the 180 medium and long ablation runs (Table~\ref{tab:ablation-summary}).
 
 The hybrid shows how to bring structure into a general method. Each component gives ACO a piece of what A* knows: the distance map as the hint, a weighted A* path as the seed, and A* searches on pieces of a path as the repair. The ablation (Section~\ref{sec:hybrid-ablation}) shows which pieces were needed. Seeding and repair make the paths almost optimal and ACO rarely improves them, while the hint changed nothing. So on this problem, the good results of the hybrid come from the knowledge we added, and not from the search of the ants.
 
-This knowledge has a price. It is specific to shortest paths on a grid, so it does not carry over to a problem without such structure, and even here the preparation takes 1.0 to 2.0 seconds on the long cases, while A* alone needs at most 0.22 seconds (Section~\ref{sec:hybrid-profile}). A general method such as ACO is the better choice when no such structure can be used, for example when the cost of a path can only be measured by a simulation.
+This knowledge has a price. It is specific to shortest paths on a grid, so it does not carry over to a problem without such structure, and even here the preparation takes 1.0 to 2.0\,s on the long cases, while A* alone needs at most 0.22\,s (Section~\ref{sec:hybrid-profile}). A general method such as ACO is the better choice when no such structure can be used, for example when the cost of a path can only be measured by a simulation.
 
-\subsection{Limitations of the extension}
+\subsection{Limitations of the Extension}
 \label{sec:limits}
 
 The results of Section~\ref{sec:hybrid} have the following limits.
 \begin{itemize}
-  \item The ablation uses three maps, one budget of 10{,}000 walks or 5 seconds, and 30 seeds. On other kinds of maps, or with a much longer budget, ACO may add more than we saw, and we did not test this.
+  \item The ablation uses three maps, one budget of 10{,}000 walks or 5\,s, and 30 seeds. On other kinds of maps, or with a much longer budget, ACO may add more than we saw, and we did not test this.
   \item The parameters were chosen one at a time, on five other maps and with a smaller budget (Section~\ref{sec:hybrid-tuning}).
   \item The length bound holds only when the seed search finishes within the time limit, and we have no convergence proof for the hybrid (Section~\ref{sec:hybrid-guarantee}).
-  \item All times come from one machine (Section~\ref{sec:hybrid-profile}).
-  \item We only study 8-connected grids. Other problems, such as any-angle paths or several goals at once, are outside our experiments.
+  \item All times come from one machine (Table~\ref{tab:p5-machine}), and the cost of each part was measured on 512$\times$512 maps. On larger maps the preparation grows with the number of cells: in the profile on Berlin 1024, the distance map and the first repair alone took 1.7 and 2.8\,s of the 5-second budget (Section~\ref{sec:experiments}).
+  \item The hybrid only moves along the edges of an 8-connected grid. We did not combine ACO with any-angle search such as Theta*, and we did not test several goals at once.
 \end{itemize}

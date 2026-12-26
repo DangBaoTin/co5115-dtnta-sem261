@@ -1,0 +1,10 @@
+\section*{\abstractname}
+
+We compare heuristic search with metaheuristics for shortest paths on 2D grids. The search methods are A*, Weighted A*, Jump Point Search (JPS) and Theta*, and the metaheuristic is MAX--MIN ant colony optimization (ACO). We test them on 126 start--goal pairs from 21 MovingAI maps of \(512\times512\) cells.
+
+A* and JPS found an optimal path in every case, and JPS was faster, with a median time of 8.31\,ms against 43.78\,ms. Theta* found paths that are 4.65\% shorter in the median, because it is not limited to grid moves, but it timed out on two long cases. Plain ACO found a path in 1,259 of 1,260 short attempts and in none of 2,520 medium and long attempts.
+
+As an extension, we build a hybrid ACO--A* that gives ACO three pieces of what A* knows: a wall-aware hint, pheromone seeding from a weighted A* path, and A* repair of ant paths. The hybrid found a path in 3,774 of 3,780 attempts. The ablation shows that seeding lets ACO find paths at all and repair brings them within 0.05\% of the optimum, while the hint adds nothing. With repair on, ACO shortened the polished path in only 2 of 180 medium and long runs. We prove that the hybrid's path is at most \(w\) times the optimum if the seed search ends in time.
+
+Our reading, through the No Free Lunch theorem, is that the hybrid works because of the knowledge we added to a problem that has structure. A general method such as ACO is the better choice when no such structure can be used.
+\clearpage

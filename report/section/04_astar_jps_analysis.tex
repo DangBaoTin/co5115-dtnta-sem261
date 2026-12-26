@@ -1,4 +1,4 @@
-% A*, Weighted A*, and JPS analysis (Owner: P1). Included from 04_algorithm_analysis.tex.
+% A*, Weighted A*, and JPS analysis. Included from 04_algorithm_analysis.tex.
 \subsection{Correctness and Optimality Guarantees of A*, Weighted A*, and JPS}
 \label{sec:astar-correctness}
 
@@ -39,7 +39,7 @@ so (1) and (2) hold.
 When a cell \(u\) is popped and added to \(\mathit{CLOSED}\) (Line~11),
 Line~13 skips all neighbors already in \(\mathit{CLOSED}\), immediately
 preserving (2).
-For any neighbor \(v \notin \mathit{CLOSED}\), \(\mathrm{Neighbours}_8(u)\)
+For any neighbor \(v \notin \mathit{CLOSED}\), \(\mathrm{Neighbors}_8(u)\)
 yields only legal edges \(\{u, v\} \in E\) with cost \(c(u, v) > 0\).
 Whenever Line~15 updates \(g(v) \gets g(u) + c(u, v) < g_{\mathrm{old}}(v)\),
 the new path \(P_u \circ v\) cannot contain \(v\) as an earlier
@@ -88,7 +88,7 @@ Let \(v_i\) (\(1 \le i \le k\)) be the first vertex on the path that never
 enters \(\mathit{CLOSED}\).
 Then \(v_{i-1} \in \mathit{CLOSED}\).
 When \(v_{i-1}\) was expanded,
-\(v_i \in \mathrm{Neighbours}_8(v_{i-1}) \setminus \mathit{CLOSED}\) either
+\(v_i \in \mathrm{Neighbors}_8(v_{i-1}) \setminus \mathit{CLOSED}\) either
 already had a finite \(g(v_i)\) (and thus had already been pushed onto
 \(\mathit{OPEN}\)) or was relaxed for the first time with finite
 \(g_{\mathrm{cand}} < \infty\) and pushed onto \(\mathit{OPEN}\).
@@ -112,7 +112,7 @@ A heuristic \(h : V \to \R_{\ge 0}\) with \(h(s_{\mathrm{goal}}) = 0\) is:
 
 \begin{proposition}[Consistency Implies Admissibility]
 \label{prop:cons-implies-adm}
-Every consistent heuristic \(h\) on \(G\) is admissible.
+Every consistent \(h\) on \(G\) is admissible.
 \end{proposition}
 
 \begin{proof}
@@ -255,7 +255,7 @@ extracted \(u\).
 Finally, when \(w = 1\), combining \(g(u) \le g^*(u)\) with
 \(g(u) \ge g^*(u)\) (Lemma~\ref{lem:astar-inv}) gives \(g(u) = g^*(u)\) at
 expansion time; hence skipping \(v \in \mathit{CLOSED}\) on Line~13 never
-discards an optimal update.
+drops an optimal update.
 \end{proof}
 
 \begin{theorem}[Optimality of A* and \(w\)-Suboptimality of Weighted A*]
@@ -354,8 +354,8 @@ whose directed macro-edges \((u, u')\) correspond to calls
     \(V_{\mathrm{JP}} \subseteq V\) is finite, macro-edge weights satisfy
     \(c_{\mathrm{JP}} \ge 1\), and \(h_{\mathrm{oct}}\) is consistent on
     \(G_{\mathrm{JP}}\), applying Theorems~\ref{thm:astar-term}
-    and~\ref{thm:astar-opt} to the outer A* loop of Algorithm~\ref{alg:jps}
-    guarantees termination, completeness, and exact optimal length
+    and~\ref{thm:astar-opt} to the A* loop of Algorithm~\ref{alg:jps}
+    guarantees termination, completeness, and the exact length
     \(L_{\mathrm{JPS}} = L_{A^*}\). \qedhere
 \end{enumerate}
 \end{proof}
@@ -364,22 +364,25 @@ All theoretical guarantees above are regression-tested in
 \code{tests/test\_astar.py} and \code{tests/test\_jps.py} against MovingAI
 \code{.scen} optima within \(10^{-6}\) tolerance and across seeded random
 grids.
-Table~\ref{tab:p1-guarantees} summarizes the guarantees for all P1 solvers.
+Table~\ref{tab:p1-guarantees} summarizes the guarantees for A*, Weighted A* and JPS.
 
 \begin{table}[!ht]
     \centering
-    \caption{Summary of theoretical guarantees for the exact and
+    \caption{Theoretical guarantees for the exact and
     bounded-suboptimal heuristic search solvers on \(G\).}
     \label{tab:p1-guarantees}
     \tablefont
     \setlength{\tabcolsep}{5pt}
-    \begin{tabular}{@{}lp{3.4cm}p{2.4cm}p{3.0cm}l@{}}
+    \begin{tabular}{@{}lP{3.4cm}P{2.4cm}P{3.0cm}l@{}}
         \toprule
         \textbf{Algorithm} & \textbf{Weight / Heuristic} & \textbf{Termination \& Completeness} & \textbf{Optimality Guarantee on \(G\)} & \textbf{Re-open?} \\
         \midrule
         Dijkstra & \(w = 0\) (or \(h_{\mathrm{zero}}\)) & Guaranteed (finite \(G\)) & Exact (\(L = L_{A^*}\)) & No \\
+        \midrule[0.25pt]
         A* & \(w = 1\), consistent \(h\) (\code{euclidean}, \code{octile}) & Guaranteed (finite \(G\)) & Exact (\(L = L_{A^*}\)) & No \\
+        \midrule[0.25pt]
         Weighted A* & \(w > 1\), consistent \(h\) (\code{octile}) & Guaranteed (finite \(G\)) & Bounded-suboptimal (\(L \le w \cdot L_{A^*}\)) & No (cons.\ \(h\)) \\
+        \midrule[0.25pt]
         JPS & \(w = 1\), \(h_{\mathrm{oct}}\), strict no-corner-cutting & Guaranteed (finite \(G\)) & Exact (\(L = L_{A^*}\)) & No \\
         \bottomrule
     \end{tabular}
@@ -388,11 +391,11 @@ Table~\ref{tab:p1-guarantees} summarizes the guarantees for all P1 solvers.
 \subsection{Time and Space Complexity Linked to Data Structures}
 \label{sec:astar-complexity}
 
-Let \(N = WH\) be the total number of cells in the input grid,
+Let \(N = WH\) be the total number of cells in the grid,
 \(\abs{V} \le N\) the number of walkable cells, and \(\abs{E} \le 4\abs{V}\)
 the number of undirected edges in \(G\) (Definition~\ref{def:grid-graph}).
 We derive the time and space bounds of A*, Weighted A*, and JPS directly from
-the data structures used in our implementation.
+the data structures of our code.
 
 \paragraph{Core data structures and operation costs.}
 All three solvers operate on the shared \code{Grid} representation
@@ -407,13 +410,16 @@ Table~\ref{tab:p1-ds}.
     \label{tab:p1-ds}
     \tablefont
     \setlength{\tabcolsep}{5pt}
-    \begin{tabular}{@{}p{3.0cm}p{3.7cm}p{4.1cm}p{3.2cm}@{}}
+    \begin{tabular}{@{}P{3.0cm}P{3.7cm}P{4.1cm}P{3.2cm}@{}}
         \toprule
         \textbf{Data structure} & \textbf{Concrete implementation} & \textbf{Role} & \textbf{Cost / operation} \\
         \midrule
         Occupancy map (\code{Grid.\_walkable}) & Immutable \(H \times W\) \code{tuple[tuple[bool, ...], ...]} & Walkability checks (\code{is\_free}) and 8-neighbor generation (\code{neighbours}) & \(O(1)\) lookup; \(O(1)\) per cell (\(\le 8\) neighbors) \\
+        \midrule[0.25pt]
         Priority queue (\code{open\_heap}) & Binary min-heap (\code{heapq}) of \code{(f, h, cell)} tuples & Extract min-\(f_w\) cell (\code{heappop}); insert relaxed states (\code{heappush}) & \(O(\log\abs{\mathit{OPEN}})\) worst-case push/pop \\
+        \midrule[0.25pt]
         Closed set (\code{closed}) & Hash set (\code{set[Cell]}) & Prevent re-expansion and discard stale heap entries & \(O(1)\) expected lookup and insert \\
+        \midrule[0.25pt]
         Cost \& parent maps (\code{g\_score}, \code{came\_from}) & Hash maps (\code{dict[Cell, float]}, \code{dict[Cell, Cell]}) & Store best known \(g(u)\) and parent pointer for path reconstruction & \(O(1)\) expected lookup and update \\
         \bottomrule
     \end{tabular}
@@ -423,9 +429,8 @@ Table~\ref{tab:p1-ds}.
 
 \begin{proposition}[Time and Space Complexity of Algorithm~\ref{alg:astar}]
 \label{prop:astar-complexity}
-For any weight \(w \ge 0\) and any \(O(1)\)-time heuristic (\code{zero},
-\code{euclidean}, or \code{octile}), Algorithm~\ref{alg:astar} runs in
-worst-case expected time
+For any \(w \ge 0\) and any \(O(1)\)-time heuristic (\code{zero},
+\code{euclidean}, or \code{octile}), Algorithm~\ref{alg:astar} runs in expected time
 \[
     T_{A^*} = O\bigl((\abs{V} + \abs{E})\log\abs{V}\bigr)
     = O(\abs{E}\log\abs{V}) = O(\abs{V}\log\abs{V}) = O(N\log N)
@@ -560,13 +565,16 @@ for the shared \code{Grid} occupancy table.)
     \label{tab:p1-complexity}
     \tablefont
     \setlength{\tabcolsep}{4.5pt}
-    \begin{tabular}{@{}p{2.5cm}p{3.0cm}p{2.6cm}p{2.3cm}p{3.7cm}@{}}
+    \begin{tabular}{@{}P{2.5cm}P{3.0cm}P{2.6cm}P{2.3cm}P{3.7cm}@{}}
         \toprule
         \textbf{Solver} & \textbf{Data structures} & \textbf{Time bound} & \textbf{Search space} & \textbf{Practical scaling} \\
         \midrule
         Dijkstra (\(w = 0\)) & \code{heapq} + \code{dict}/\code{set} & \(O(N\log N)\) & \(O(\abs{V})\) & Unfocused wavefront; expands nearly all reachable cells \\
+        \midrule[0.25pt]
         A* (\(w = 1\), Octile) & \code{heapq} + \code{dict}/\code{set} & \(O(N\log N)\) & \(O(\abs{V_{\mathrm{disc}}})\) & \(O(s^2\log s)\) on \(s \times s\) maps; heap/hash overhead per cell \\
+        \midrule[0.25pt]
         Weighted A* (\(w > 1\)) & \code{heapq} + \code{dict}/\code{set} & \(O(N\log N)\) & \(O(\abs{V_{\mathrm{disc}}})\) & Same worst-case bound; far smaller \(\abs{V_{\mathrm{disc}}}\) \\
+        \midrule[0.25pt]
         JPS (iterative) & \code{heapq} + \code{dict}/\code{set} + array scan & \(O(J\log J + S_{\mathrm{scan}})\) & \(O(J)\) (+ \(O(1)\) stack) & Huge speedup when \(J \ll \abs{V}\); narrows on cluttered maps \\
         \bottomrule
     \end{tabular}

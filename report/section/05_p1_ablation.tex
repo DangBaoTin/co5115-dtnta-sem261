@@ -1,4 +1,4 @@
-% Heuristic, Weight, and JPS ablation (Owner: P1). Included from 05_experiments.tex.
+% Heuristic, Weight, and JPS ablation. Included from 05_experiments.tex.
 \subsection{Heuristic, Weight, and Symmetry-Breaking Ablation}
 \label{sec:p1-ablation}
 
@@ -11,7 +11,7 @@ expansions without losing exact optimality (Remark~\ref{rem:heur-dom});
 (ii)~inflating the heuristic weight (\(w > 1\)) trades bounded suboptimality
 (\(L \le w \cdot L_{A^*}\), Theorem~\ref{thm:astar-opt}) for sharp reductions
 in search effort; and
-(iii)~online symmetry breaking (JPS) accelerates search in proportion to
+(iii)~online symmetry breaking (JPS) accelerates search with
 open-space regularity (\(O(J\log J + S_{\mathrm{scan}})\),
 Section~\ref{sec:astar-complexity}).
 
@@ -41,8 +41,8 @@ match Table~\ref{tab:p5-main} identically (e.g., A* Octile medians
 
 \paragraph{Quantitative multi-map results.}
 Table~\ref{tab:p1-ablation} reports medians, interquartile ranges, paired
-ratios relative to Dijkstra (\code{zero}) and Octile A* (\(w = 1.0\)), and
-optimality gaps across both map families.
+ratios to Dijkstra (\code{zero}) and Octile A* (\(w = 1.0\)), and
+optimality gaps on both families.
 
 \begin{table}[!ht]
     \centering
@@ -156,8 +156,8 @@ on four short axis- or \(45^\circ\)-aligned queries where
 \end{itemize}
 
 \paragraph{Effect of heuristic weight inflation (\(w \in \{1.0, 1.5, 2.0, 3.0\}\)).}
-Inflating the heuristic weight sharply collapses the search wavefront at the
-cost of controlled suboptimality, yielding two clear findings:
+Inflating the heuristic weight collapses the search wavefront at the
+cost of controlled suboptimality, giving two findings:
 \begin{enumerate}
     \item \emph{Theoretical \(w\)-bound verified with wide margin:} Across all
     126 cases, the maximum observed path-length ratio \(L / L_{A^*}\) is 1.178
@@ -257,7 +257,7 @@ Two structural insights emerge:
     611 jump points vs.\ 94{,}422 A* expansions). Wall-clock speedup, however,
     levels off around 8\(\times\)--10\(\times\) because once \(J\) shrinks to
     tens of jump points, the \(O(J\log J)\) heap term becomes negligible and
-    raw grid-scanning cost \(S_{\mathrm{scan}}\) sets the runtime floor.
+    raw grid-scanning cost \(S_{\mathrm{scan}}\) sets the floor.
     \item \emph{Exact symmetry breaking vs.\ suboptimal weight inflation:} On
     Rooms, exact JPS (3.25\,ms, 0.00\% gap) beats Weighted A* at \(w = 2.0\)
     (3.49\,ms, 7.12\% gap) in both speed and path quality---making suboptimal
@@ -279,4 +279,3 @@ Two structural insights emerge:
     \(\mathit{OPEN}\).}
     \label{fig:p1-rooms-jps}
 \end{figure}
-\clearpage

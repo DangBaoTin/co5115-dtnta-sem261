@@ -35,6 +35,7 @@ from experiments.stats import (
     compare_paired_wilcoxon,
     optimality_gap,
     read_trials,
+    summarize_distribution,
 )
 
 PLAIN = "Plain ACO"
@@ -128,12 +129,18 @@ class Ablation:
 
 
 def summarize(ablation: Ablation) -> list[dict]:
-    """Solved runs, mean gap over solved runs and optimal runs per variant and group."""
+    """Solved runs, mean gap with its 95% interval, and optimal runs per variant."""
     rows = []
     for variant in ORDER:
         for group in GROUPS:
             runs = ablation.select(variant, group)
             gaps = [r["gap"] for r in runs if r["gap"] is not None]
+            spread = summarize_distribution(gaps)
+            margin = (
+                None
+                if spread["ci95_high"] is None
+                else spread["ci95_high"] - spread["mean"]
+            )
             rows.append(
                 {
                     "variant": variant,
@@ -141,6 +148,7 @@ def summarize(ablation: Ablation) -> list[dict]:
                     "runs": len(runs),
                     "solved": len(gaps),
                     "gap_mean": mean(gaps) if gaps else None,
+                    "gap_margin": margin,
                     "optimal": sum(g <= OPTIMAL_TOLERANCE for g in gaps),
                 }
             )
@@ -325,8 +333,9 @@ def plot_time_curves(ablation: Ablation, path: Path) -> None:
 SUMMARY_CAPTION = (
     "Ablation results. For each variant and group of cases (90 runs each), the number "
     "of runs that found a path (solved) and the mean gap to the optimum over those "
-    "runs. H is the wall-aware hint, S pheromone seeding and R A* repair; flat means "
-    "the seed gives no pheromone contrast."
+    "runs, with the half-width of its 95\\% confidence interval. H is the wall-aware "
+    "hint, S pheromone seeding and R A* repair; flat means the seed gives no "
+    "pheromone contrast."
 )
 PREPARATION_CAPTION = (
     "Gap of the path that ACO starts from (the seed, polished when R is on) and of "
@@ -351,7 +360,31 @@ def _longtable(spec: str, caption: str, label: str, heading: str, body: str) -> 
 
 
 def _fmt(value: float | None, digits: int = 2) -> str:
-    return "--" if value is None else f"{value:.{digits}f}"
+    """Format a number for a table cell, with a true minus sign in math mode."""
+    if value is None:
+        return "--"
+    text = f"{value:.{digits}f}"
+    return f"${text}$" if text.startswith("-") else text
+
+
+def _gap_cell(row: dict) -> str:
+    """Format a mean gap with the half-width of its 95% confidence interval."""
+    if row["gap_mean"] is None:
+        return "--"
+    if row["gap_margin"] is None:
+        return _fmt(row["gap_mean"])
+    return f"{_fmt(row['gap_mean'])} $\\pm$ {_fmt(row['gap_margin'])}"
+
+
+def _table(spec: str, caption: str, label: str, heading: str, body: str) -> str:
+    """A table that stays on one page, for the short summary table."""
+    return (
+        "\\begin{table}[!t]\n    \\centering\n"
+        f"    \\caption{{{caption}}}\\label{{{label}}}\n"
+        "    \\tablefont\n    \\setlength{\\tabcolsep}{8pt}\n"
+        f"    \\begin{{tabular}}{{{spec}}}\n{heading}{body}"
+        "    \\bottomrule\n    \\end{tabular}\n\\end{table}\n"
+    )
 
 
 def render_summary(rows: list[dict]) -> str:
@@ -372,9 +405,9 @@ def render_summary(rows: list[dict]) -> str:
             row = next(
                 r for r in rows if r["variant"] == variant and r["group"] == group
             )
-            cells += [str(row["solved"]), _fmt(row["gap_mean"])]
+            cells += [str(row["solved"]), _gap_cell(row)]
         body += f"    {variant} & " + " & ".join(cells) + " \\\\\n"
-    return _longtable("lrrrrrr", SUMMARY_CAPTION, "tab:ablation-summary", heading, body)
+    return _table("lcccccc", SUMMARY_CAPTION, "tab:ablation-summary", heading, body)
 
 
 def render_preparation(rows: list[dict]) -> str:

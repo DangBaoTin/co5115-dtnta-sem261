@@ -1,4 +1,5 @@
 \section{Problem Formulation and Complexity}
+\label{sec:problem}
 
 \subsection{Formal Problem Definition}
 
@@ -39,8 +40,8 @@ Two structural properties follow directly from Definition~\ref{def:grid-graph}:
 \begin{itemize}
     \item \textbf{Sparsity:} Every vertex \(u \in V\) has degree
     \(\deg(u) \le 8\), so by the handshaking lemma the undirected graph has
-    \(\abs{E} \le 4\abs{V} = O(\abs{V})\) edges (and at most \(8\abs{V}\)
-    directed neighbor transitions).
+    \(\abs{E} \le 4\abs{V} = O(\abs{V})\) edges (and at most \(8\abs{V}\) directed
+    transitions).
     \item \textbf{Strictly positive costs:} Every edge satisfies
     \(c(u, v) \ge \delta = 1 > 0\), making \(G\) a finite \(\delta\)-graph in
     the framework of Hart, Nilsson, and Raphael~\cite{hart1968formal}.
@@ -84,7 +85,7 @@ used across all solvers.
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.72\linewidth]{p1/corner_cutting.pdf}
-    \caption{Illustration of the MovingAI 8-connected movement rule without
+    \caption{The MovingAI 8-connected movement rule without
     diagonal corner cutting on an \(11 \times 7\) grid. The optimal A* path
     from \(s = (1, 2)\) to \(g = (9, 2)\) cannot squeeze through the
     double-wall diagonal pinch (columns 3--4) or clip the single-wall corner
@@ -120,8 +121,8 @@ corresponding optimization problem is solvable in polynomial time
 \begin{proposition}[Polynomial-Time Solvability]
 \label{prop:grid-in-p}
 Problem~\ref{prob:grid-shortest-path} can be solved exactly in
-\(O(N \log N)\) time and \(O(N)\) space, where \(N = WH\) is the total number
-of cells in the input grid.
+\(O(N \log N)\) time and \(O(N)\) space, where \(N = WH\) is the number
+of cells.
 \end{proposition}
 
 \begin{proof}[Justification]
@@ -135,7 +136,7 @@ relaxes each edge at most once, terminating in
 \(O(\abs{E}\log\abs{V}) = O(N \log N)\) operations and \(O(N)\) memory.
 Moreover, every simple path length has the form \(a + b\sqrt{2}\) with integers
 \(0 \le a, b < N\), so path-cost comparisons require only polynomial precision.
-Hence, exact shortest-path planning on a 2D occupancy grid is firmly in
+Exact shortest-path planning on a 2D occupancy grid is firmly in
 \(\mathbf{P}\).
 \end{proof}
 

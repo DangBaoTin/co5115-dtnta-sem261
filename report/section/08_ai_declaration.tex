@@ -1,7 +1,18 @@
 \subsection{AI Usage Declaration}
 \label{sec:ai-usage}
 
-This section declares how AI tools were used in this project, and for which work, member by member.
+This section declares how AI tools were used in this project, and for which work, per member.
+
+\subsubsection{Do Tin Nghia (Grid, A*, Weighted A* \& JPS)}
+\label{sec:ai-usage-astar}
+
+\begin{itemize}
+  \item \textbf{Research and understanding:} explaining A* (admissibility, consistency, lazy deletion, and the Weighted A* bound), Jump Point Search under the no-corner-cutting rule, and why 2D grid shortest path is in \(\mathbf{P}\).
+  \item \textbf{Programming and debugging:} assisting with and reviewing the shared \code{Grid}, heuristics, A* / Weighted A*, iterative JPS, unit tests, figure scripts, and the ablation config.
+  \item \textbf{Checking the results:} verifying unweighted A* and JPS against all 126 MovingAI optima, checking the Weighted A* bound across the 882 ablation runs, and cross-checking report tables against the raw CSV outputs.
+  \item \textbf{Report:} drafting and reviewing the Problem Formulation section, Sections~\ref{sec:astar}--\ref{sec:jps} (A* and JPS), Sections~\ref{sec:astar-correctness}--\ref{sec:astar-complexity} (proofs and complexity), and Section~\ref{sec:p1-ablation} (ablation), plus notation and citation checks.
+  \item \textbf{Slides and video:} drafting the A* / JPS slides (with demos) and the speaking script.
+\end{itemize}
 
 \subsubsection{Nguyen Sy Thanh (Theta*)}
 \label{sec:ai-usage-theta}
@@ -14,37 +25,27 @@ This section declares how AI tools were used in this project, and for which work
   \item \textbf{Slides and video:} drafting the Theta* slides and the speaking script.
 \end{itemize}
 
-\subsubsection{Nguyen Ho Tien Dat (Extension - Hybrid ACO-A*)}
-\label{sec:ai-usage-hybrid}
-
-\begin{itemize}
-  \item \textbf{Research and understanding:} surveying options for mixing ACO with A* and weighted A*, and learning why a seeded path has a length bound but no convergence guarantee.
-  \item \textbf{Programming and debugging:} a second look at the hybrid code and the ablation runs, with ideas for extra test cases.
-  \item \textbf{Checking the results:} unit tests of the length bound on random grids, and a second comparison of the ablation and cost tables against the raw run results.
-  \item \textbf{Report:} feedback on Sections~\ref{sec:hybrid} and~\ref{sec:nfl}, which caught mistakes and improved the wording of the bound, the complexity table and the ablation discussion.
-  \item \textbf{Slides and video:} a first draft of the hybrid slides and the narration.
-\end{itemize}
-
-\subsubsection{Do Tin Nghia (Grid, A*, Weighted A* \& JPS)}
-\label{sec:ai-usage-astar}
-
-\begin{itemize}
-  \item \textbf{Research and understanding:} explaining A* (admissibility, consistency, lazy deletion, and the Weighted A* bound), Jump Point Search under the no-corner-cutting rule, and why 2D grid shortest path is in \(\mathbf{P}\).
-  \item \textbf{Programming and debugging:} assisting with and reviewing the shared \code{Grid}, heuristics, A* / Weighted A*, iterative JPS, unit tests, figure scripts, and the ablation config.
-  \item \textbf{Checking the results:} verifying unweighted A* and JPS against all 126 MovingAI optima, checking the Weighted A* bound across the 882 ablation runs, and cross-checking report tables against the raw CSV outputs.
-  \item \textbf{Report:} drafting and reviewing the Problem Formulation section, Sections~\ref{sec:astar}--\ref{sec:jps} (A* and JPS), Sections~\ref{sec:astar-correctness}--\ref{sec:astar-complexity} (proofs and complexity), and Section~\ref{sec:p1-ablation} (ablation), plus notation and citation checks.
-  \item \textbf{Slides and video:} drafting the A* / JPS slides (with animated demos) and the speaking script.
-\end{itemize}
-
 \subsubsection{Dang Bao Tin (Ant Colony Optimization --- Grid-MMAS)}
 \label{sec:ai-usage-aco}
 
 \begin{itemize}
   \item \textbf{Research and understanding:} explaining the MAX--MIN Ant System (MMAS) formulation on 8-connected grids, the St\"utzle \& Dorigo (2002) asymptotic convergence theorem, and why flat distance gradients cause premature trapping on medium and long paths.
   \item \textbf{Programming and debugging:} reviewing the \code{ACO} implementation (\code{src/algorithms/aco.py}), the directed pheromone tensor and loop-removal routine, the three plug-in hooks for the hybrid extension, the unit tests, and the tuning/ablation plotting scripts.
-  \item \textbf{Checking the results:} verifying path validity and budget compliance across all 1,220 OFAT tuning runs and 30-seed $\beta=0$ ablation runs, cross-checking the Wilcoxon signed-rank statistics and summary tables against the raw CSV outputs, and running the full test suite.
-  \item \textbf{Report:} drafting and reviewing Section~\ref{sec:intro-metaheuristics} (metaheuristic overview), Section~\ref{sec:aco-algorithm} (Grid-MMAS design and pseudocode), Section~\ref{sec:aco-analysis} (invariants, convergence proof, and complexity), and Section~\ref{sec:p3-aco-tuning} (parameter sensitivity and $\beta=0$ ablation), plus notation and citation checks.
+  \item \textbf{Checking the results:} verifying path validity and budget compliance across all 1,220 OFAT tuning runs and 30-seed $\beta=0$ ablation runs, cross-checking the Wilcoxon signed-rank statistics and summary tables against the raw CSV outputs, and running the tests.
+  \item \textbf{Report:} drafting and reviewing Section~\ref{sec:intro-metaheuristics} (metaheuristic overview), Section~\ref{sec:aco-algorithm} (Grid-MMAS design and pseudocode), Section~\ref{sec:aco-analysis} (invariants, convergence proof, and complexity), and Section~\ref{sec:p3-aco-tuning} (sensitivity and $\beta=0$ ablation), plus notation and citation checks.
   \item \textbf{Slides and video:} drafting the ACO presentation slides, pheromone-buildup animation demo, and speaking script.
+\end{itemize}
+
+\subsubsection{Nguyen Ho Tien Dat (Extension: Hybrid ACO--A*)}
+\label{sec:ai-usage-hybrid}
+
+\begin{itemize}
+  \item \textbf{AI tool used:} Claude Code.
+  \item \textbf{Research and understanding:} surveying options for mixing ACO with A* and weighted A*, and learning why a seeded path has a length bound but no convergence guarantee.
+  \item \textbf{Programming and debugging:} a second look at the hybrid code and the ablation runs, with ideas for extra test cases.
+  \item \textbf{Checking the results:} unit tests of the length bound on random grids, and a second comparison of the ablation and cost tables against the raw run results.
+  \item \textbf{Report:} feedback on Sections~\ref{sec:hybrid} and~\ref{sec:nfl}, which caught mistakes and improved the wording of the bound, the complexity table and the ablation discussion.
+  \item \textbf{Slides and video:} a first draft of the hybrid slides and the narration.
 \end{itemize}
 
 \subsubsection{Responsibility for the Results}

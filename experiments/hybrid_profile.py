@@ -55,8 +55,13 @@ def gap_percent(length: float, optimal: float) -> float:
 
 
 def number(value: float) -> str:
-    """Format a value with one decimal below 10 and none above, for table cells."""
-    return f"{value:.1f}" if value < 10 else f"{value:.0f}"
+    """Format a value with one decimal below 10 and none above, for table cells.
+
+    Values from 1,000 up get the thousands separator used in the report.
+    """
+    if value < 10:
+        return f"{value:.1f}"
+    return f"{value:,.0f}".replace(",", "{,}")
 
 
 def profile_case(
@@ -181,9 +186,9 @@ def render_setup_table(rows: list[dict]) -> str:
     body = _body(
         rows,
         lambda r: (
-            f"{r['optimal']:.1f} & {r['free_cells']:,} & "
-            f"{number(r['astar_nodes'] / 1000)} & {number(1000 * r['astar_time'])}"
-        ).replace(",", "{,}"),
+            f"{r['optimal']:.1f} & {r['free_cells']:,} & ".replace(",", "{,}")
+            + f"{number(r['astar_nodes'] / 1000)} & {number(1000 * r['astar_time'])}"
+        ),
     )
     return longtable("llrrrr", SETUP_CAPTION, "tab:hybrid-setup", heading, body)
 
