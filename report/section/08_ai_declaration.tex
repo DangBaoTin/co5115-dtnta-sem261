@@ -29,6 +29,7 @@ This section declares how AI tools were used in this project, and for which work
 \label{sec:ai-usage-aco}
 
 \begin{itemize}
+  \item \textbf{AI tool used:} Google Antigravity (Gemini).
   \item \textbf{Research and understanding:} explaining the MAX--MIN Ant System (MMAS) formulation on 8-connected grids, the St\"utzle \& Dorigo (2002) asymptotic convergence theorem, and why flat distance gradients cause premature trapping on medium and long paths.
   \item \textbf{Programming and debugging:} reviewing the \code{ACO} implementation (\code{src/algorithms/aco.py}), the directed pheromone tensor and loop-removal routine, the three plug-in hooks for the hybrid extension, the unit tests, and the tuning/ablation plotting scripts.
   \item \textbf{Checking the results:} verifying path validity and budget compliance across all 1,220 OFAT tuning runs and 30-seed $\beta=0$ ablation runs, cross-checking the Wilcoxon signed-rank statistics and summary tables against the raw CSV outputs, and running the tests.
