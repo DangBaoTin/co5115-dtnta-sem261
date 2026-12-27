@@ -1,6 +1,18 @@
 \section{Conclusion and Limitations}
 \label{sec:conclusion}
-% The key findings of the main benchmark and the overall conclusion go here.
+
+\subsection{Summary of Findings}
+\label{sec:summary-findings}
+
+Across 126 paired queries on 21 MovingAI \(512\times512\) grids (Table~\ref{tab:p5-main}), our controlled comparison between exact heuristic search and ant-based metaheuristics yields four main conclusions:
+\begin{itemize}
+  \item \textbf{A* and JPS dominate exact 8-connected grid search.} Both solved all 126/126 cases at identical grid-optimal length (0\% gap). By skipping symmetric expansions in open corridors and rooms, JPS achieved the lowest overall median runtime (8.31\,ms vs.\ 43.78\,ms for A*, a 9.04\(\times\) median speedup on Rooms and 1.55\(\times\) on Random) and scaled more slowly on Berlin maps (\(b=1.762\) vs.\ \(2.086\), Table~\ref{tab:p5-scaling}).
+  \item \textbf{Theta* trades runtime for shorter any-angle paths.} Theta* solved 124/126 cases (98.41\%), shortening 120 paths with a median gap of \(-4.65\%\) relative to A* (\(p_H < 10^{-8}\) on both families, Table~\ref{tab:p5-pairs}). Its two timeouts occurred on long Room queries, where line-of-sight checks accounted for 35--38\% of self time (Table~\ref{tab:p5-profile}).
+  \item \textbf{Plain ACO succeeds only on short routes.} Under the 5\,s / 10{,}000-walk budget, tuned MAX--MIN ACO (\(\alpha=2, \beta=8, \rho=0.05, m=20\)) solved 1{,}259/1{,}260 short attempts (0\% median gap, 9.87\,ms median time to first path) but 0/2{,}520 medium and long attempts (33.31\% overall), confirming that a wall-unaware Euclidean hint flattens at long range and traps ants in dead-ends.
+  \item \textbf{Hybrid ACO--A* restores reliability by injecting domain structure.} Adding a reverse-Dijkstra distance map, a weighted A* (\(w=2\)) seed, and A* segment repair raised success from 33.31\% to 99.84\% (3{,}774/3{,}780) with 0\% median gap, though at the full 5\,s budget and 92.79\,MiB median peak memory (vs.\ 38.09--39.71\,MiB for the three search solvers).
+\end{itemize}
+
+Beyond algorithm-specific trade-offs, the overall study is scoped to single-threaded CPython implementations on static, unweighted 2D grids without dynamic obstacles, kinodynamic motion constraints, or 3D multi-objective costs. Within this setting, specialized heuristic search (JPS for exact grid paths, Theta* when shorter any-angle paths justify extra runtime) is strictly preferable to plain or hybridized ACO.
 
 \subsection{No Free Lunch}
 \label{sec:nfl}
@@ -21,6 +33,6 @@ The results of Section~\ref{sec:hybrid} have the following limits.
   \item The ablation uses three maps, one budget of 10{,}000 walks or 5\,s, and 30 seeds. On other kinds of maps, or with a much longer budget, ACO may add more than we saw, and we did not test this.
   \item The parameters were chosen one at a time, on five other maps and with a smaller budget (Section~\ref{sec:hybrid-tuning}).
   \item The length bound holds only when the seed search finishes within the time limit, and we have no convergence proof for the hybrid (Section~\ref{sec:hybrid-guarantee}).
-  \item All times come from one machine (Table~\ref{tab:p5-machine}), and the cost of each part was measured on 512$\times$512 maps. On larger maps the preparation grows with the number of cells: in the profile on Berlin 1024, the distance map and the first repair alone took 1.7 and 2.8\,s of the 5-second budget (Section~\ref{sec:experiments}).
+  \item All times come from one machine (Table~\ref{tab:p5-machine}), and the cost of each part was measured on 512$\times$512 maps, where the distance map and initial repair alone took 1.71 and 2.84\,s on case 500 of \texttt{random512-20-1} and \texttt{8room\_001} (Table~\ref{tab:p5-profile}). On larger maps the preparation grows with the number of cells: on Berlin 1024, 13 of the 14 accepted Hybrid calls returned the prepared path with zero ant walks because preparation exhausted the 5-second budget (Section~\ref{sec:experiments}).
   \item The hybrid only moves along the edges of an 8-connected grid. We did not combine ACO with any-angle search such as Theta*, and we did not test several goals at once.
 \end{itemize}
