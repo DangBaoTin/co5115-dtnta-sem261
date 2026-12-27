@@ -175,8 +175,9 @@ cost of controlled suboptimality, giving two findings:
     dead-end rooms before backtracking, median gap climbs from 4.52\%
     (\(w = 1.5\)) to 7.12\% (\(w = 2.0\)) and 11.64\% (\(w = 3.0\)).
     Consequently, \(w \in [1.5, 2.0]\) offers the strongest speed--quality
-    trade-off---directly justifying the \code{seed\_weight = 2.0} setting
-    used to generate fast initial pheromone trails in Hybrid ACO--A*.
+    trade-off on the reporting maps, consistent with the seed weight
+    \(w = 2\) selected independently on the separate tuning maps for
+    Hybrid ACO--A* (Section~\ref{sec:hybrid-tuning}).
 \end{enumerate}
 
 \paragraph{Visual wavefront analysis.}

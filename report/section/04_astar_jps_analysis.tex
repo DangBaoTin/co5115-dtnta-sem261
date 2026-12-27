@@ -36,12 +36,12 @@ Initially, only \(s_{\mathrm{start}}\) has finite
 \(g(s_{\mathrm{start}}) = 0\) (corresponding to the trivial path
 \((s_{\mathrm{start}})\) of length \(0\)) and \(\mathit{CLOSED} = \emptyset\),
 so (1) and (2) hold.
-When a cell \(u\) is popped and added to \(\mathit{CLOSED}\) (Line~11),
-Line~13 skips all neighbors already in \(\mathit{CLOSED}\), immediately
+When a cell \(u\) is popped and added to \(\mathit{CLOSED}\) (Line~\ref{line:astar-close}),
+Line~\ref{line:astar-nbr-closed} skips all neighbors already in \(\mathit{CLOSED}\), immediately
 preserving (2).
 For any neighbor \(v \notin \mathit{CLOSED}\), \(\mathrm{Neighbors}_8(u)\)
 yields only legal edges \(\{u, v\} \in E\) with cost \(c(u, v) > 0\).
-Whenever Line~15 updates \(g(v) \gets g(u) + c(u, v) < g_{\mathrm{old}}(v)\),
+Whenever Line~\ref{line:astar-relax-upd} updates \(g(v) \gets g(u) + c(u, v) < g_{\mathrm{old}}(v)\),
 the new path \(P_u \circ v\) cannot contain \(v\) as an earlier
 vertex---otherwise the subpath of \(P_u\) from \(v\) to \(u\) would have
 strictly positive weight, implying
@@ -63,8 +63,8 @@ reachable from \(s_{\mathrm{start}}\) in \(G\), and returns
 \end{theorem}
 
 \begin{proof}
-\emph{Termination.} Line~9 discards any popped vertex already in
-\(\mathit{CLOSED}\), and Line~11 inserts each expanded vertex into
+\emph{Termination.} Line~\ref{line:astar-closed-skip} discards any popped vertex already in
+\(\mathit{CLOSED}\), and Line~\ref{line:astar-close} inserts each expanded vertex into
 \(\mathit{CLOSED}\), so each \(u \in V\) is expanded at most once.
 Because \(\deg(u) \le 8\), each expansion pushes at most \(8\) tuples onto
 \(\mathit{OPEN}\).
@@ -81,7 +81,7 @@ onto \(\mathit{OPEN}\); the loop exits with \code{no\_solution}.
 path \((v_0, v_1, \dots, v_k)\) with \(v_0 = s_{\mathrm{start}}\) and
 \(v_k = s_{\mathrm{goal}}\), yet Algorithm~\ref{alg:astar} returns
 \code{no\_solution} (so \(\mathit{OPEN}\) empties without returning on
-Line~10).
+Line~\ref{line:astar-goal-ret}).
 Since \(v_0\) is pushed initially and \(\mathit{OPEN}\) empties, \(v_0\) must
 enter \(\mathit{CLOSED}\).
 Let \(v_i\) (\(1 \le i \le k\)) be the first vertex on the path that never
@@ -93,8 +93,8 @@ already had a finite \(g(v_i)\) (and thus had already been pushed onto
 \(\mathit{OPEN}\)) or was relaxed for the first time with finite
 \(g_{\mathrm{cand}} < \infty\) and pushed onto \(\mathit{OPEN}\).
 Because \(\mathit{OPEN}\) eventually empties, \(v_i\) must be popped---either
-returning on Line~10 if \(v_i = s_{\mathrm{goal}}\) or entering
-\(\mathit{CLOSED}\) on Line~11, a contradiction.
+returning on Line~\ref{line:astar-goal-ret} if \(v_i = s_{\mathrm{goal}}\) or entering
+\(\mathit{CLOSED}\) on Line~\ref{line:astar-close}, a contradiction.
 Path validity and exact length follow from Lemma~\ref{lem:astar-inv}.
 \end{proof}
 
@@ -183,7 +183,7 @@ Let \(\{u, v\} \in E\) be any legal grid edge.
 
 \paragraph{Exact optimality of A* and \(w\)-suboptimality of Weighted A*.}
 Our implementation in \code{astar.py} never reopens cells once inserted into
-\(\mathit{CLOSED}\) (Line~13 of Algorithm~\ref{alg:astar}).
+\(\mathit{CLOSED}\) (Line~\ref{line:astar-nbr-closed} of Algorithm~\ref{alg:astar}).
 When \(h\) is consistent, skipping re-expansion preserves \emph{exact}
 optimality for \(w = 1\)~\cite{hart1968formal} and still guarantees the
 \emph{\(w\)-suboptimality bound} for every \(w > 1\)~\cite{pohl1970heuristic}.
@@ -221,7 +221,7 @@ By the minimality of \(u\), \(v_{k-1}\) satisfied
 \(g(v_{k-1}) \le w \cdot g^*(v_{k-1})\) when expanded.
 
 When \(v_{k-1}\) was expanded, edge \(\{v_{k-1}, v_k\}\) was relaxed
-(Lines~14--18). Using \(w \ge 1\) and \(c(v_{k-1}, v_k) > 0\), we obtain
+(Lines~\ref{line:astar-relax-start}--\ref{line:astar-relax-end}). Using \(w \ge 1\) and \(c(v_{k-1}, v_k) > 0\), we obtain
 \[
     g(v_k) \le g(v_{k-1}) + c(v_{k-1}, v_k)
     \le w \cdot g^*(v_{k-1}) + w \cdot c(v_{k-1}, v_k)
@@ -254,7 +254,7 @@ extracted \(u\).
 
 Finally, when \(w = 1\), combining \(g(u) \le g^*(u)\) with
 \(g(u) \ge g^*(u)\) (Lemma~\ref{lem:astar-inv}) gives \(g(u) = g^*(u)\) at
-expansion time; hence skipping \(v \in \mathit{CLOSED}\) on Line~13 never
+expansion time; hence skipping \(v \in \mathit{CLOSED}\) on Line~\ref{line:astar-nbr-closed} never
 drops an optimal update.
 \end{proof}
 
@@ -275,8 +275,8 @@ from \(s_{\mathrm{start}}\). Then:
 
 \begin{proof}
 By Theorem~\ref{thm:astar-term}, Algorithm~\ref{alg:astar} eventually extracts
-\(u = s_{\mathrm{goal}} \notin \mathit{CLOSED}\) on Line~10 and returns a valid
-path of length \(g(s_{\mathrm{goal}})\) (Lemma~\ref{lem:astar-inv}).
+\(u = s_{\mathrm{goal}} \notin \mathit{CLOSED}\) and returns a valid
+path on Line~\ref{line:astar-goal-ret} of length \(g(s_{\mathrm{goal}})\) (Lemma~\ref{lem:astar-inv}).
 Applying Lemma~\ref{lem:wastar-bound} to \(u = s_{\mathrm{goal}}\) gives
 \(g(s_{\mathrm{goal}}) = g^*(s_{\mathrm{goal}}) = L_{A^*}\) for \(w = 1\),
 and \(g(s_{\mathrm{goal}}) \le w \cdot g^*(s_{\mathrm{goal}}) = w \cdot L_{A^*}\)
@@ -320,7 +320,7 @@ whose directed macro-edges \((u, u')\) correspond to calls
 \begin{enumerate}
     \item \emph{Validity and consistency on \(G_{\mathrm{JP}}\):} Every
     macro-edge \((u, u')\) traces \(k \ge 1\) legal 1-step transitions in \(G\)
-    (Line~4 of \textsc{Jump} checks both adjacent orthogonal cells at every
+    (Line~\ref{line:jps-no-cc} of Algorithm~\ref{alg:jps} in \textsc{Jump} checks both adjacent orthogonal cells at every
     diagonal step, enforcing Definition~\ref{def:grid-graph}'s
     no-corner-cutting rule), so \(\mathrm{UnrollPath}\) reconstructs a valid
     1-step path in \(G\) of exact length \(g(s_{\mathrm{goal}})\).
@@ -444,7 +444,7 @@ We sum the cost of every operation across the concrete data structures in
 Table~\ref{tab:p1-ds}:
 \begin{enumerate}
     \item \emph{Bounded expansions and relaxations:} Because \code{closed}
-    prevents any cell from being expanded more than once (Lines~9 and~11 of
+    prevents any cell from being expanded more than once (Lines~\ref{line:astar-closed-skip} and~\ref{line:astar-close} of
     Algorithm~\ref{alg:astar}), at most \(\abs{V}\) cells are expanded.
     Each call to \code{grid.neighbours(u)} checks 4 cardinal offsets and 4
     diagonal no-corner-cutting conditions in \(O(1)\) time, yielding at most
@@ -453,7 +453,7 @@ Table~\ref{tab:p1-ds}:
     relaxations are performed.
     \item \emph{Heap size under lazy deletion:} Python's \code{heapq} does not
     support in-place decrease-key. Instead, whenever
-    \code{tentative\_g < g\_score[v]} (Line~15), Algorithm~\ref{alg:astar}
+    \code{tentative\_g < g\_score[v]} (Line~\ref{line:astar-relax-if}), Algorithm~\ref{alg:astar}
     updates \code{g\_score[v]} and \code{came\_from[v]} in \(O(1)\) expected
     time and pushes a new tuple onto \code{open\_heap}.
     Because each of the at most \(2\abs{E}\) relaxations performs at most one

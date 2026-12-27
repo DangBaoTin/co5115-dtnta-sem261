@@ -44,7 +44,7 @@ regimes within one unified solver:
 \end{itemize}
 Beyond studying the speed--optimality trade-off directly, our parameterized
 Weighted A* solver also serves as the exact and suboptimal building block
-reused by the Hybrid ACO--A* solver described later in this section.
+reused by the Hybrid ACO--A* solver in Section~\ref{sec:hybrid}.
 
 \paragraph{Distance heuristics.}
 Because all 8-connected grid solvers operate on the same step costs (\(1\) for
@@ -100,37 +100,39 @@ implemented in \code{src/algorithms/astar.py}.
 {\begin{algorithmic}[1]
     \Function{WeightedAStar}{$G, s_{\mathrm{start}}, s_{\mathrm{goal}}, h, w, T_{\max}$}
       \If{$s_{\mathrm{start}} \notin V$ \textbf{or} $s_{\mathrm{goal}} \notin V$}
-        \Return \code{no\_solution}
+        \State \Return \code{no\_solution}
       \EndIf
       \If{$s_{\mathrm{start}} = s_{\mathrm{goal}}$}
-        \Return $([s_{\mathrm{start}}],\; 0)$
+        \State \Return $([s_{\mathrm{start}}],\; 0)$
       \EndIf
       \State $g(s_{\mathrm{start}}) \gets 0$;\quad $\mathit{parent} \gets \emptyset$;\quad $\mathit{CLOSED} \gets \emptyset$;\quad $\mathit{expanded} \gets 0$
       \State $h_0 \gets h(s_{\mathrm{start}}, s_{\mathrm{goal}})$ \textbf{if} $w > 0$ \textbf{else} $0$
       \State $\mathit{OPEN} \gets \{(w \cdot h_0,\; h_0,\; s_{\mathrm{start}})\}$ \Comment{min-heap ordered lexicographically}
       \While{$\mathit{OPEN} \neq \emptyset$}
         \If{$T_{\max}$ is set \textbf{and} $(\mathit{expanded} \bmod 256 = 0)$ \textbf{and} elapsed $\ge T_{\max}$}
-          \Return \code{max\_time}
+          \State \Return \code{max\_time}
         \EndIf
         \State $(f, h_u, u) \gets \mathrm{PopMin}(\mathit{OPEN})$
-        \If{$u \in \mathit{CLOSED}$} \textbf{continue} \Comment{discard stale heap entry}
+        \If{$u \in \mathit{CLOSED}$}\label{line:astar-closed-skip} \Comment{discard stale heap entry}
+          \State \textbf{continue}
         \EndIf
-        \If{$u = s_{\mathrm{goal}}$}
-          \Return $\mathrm{ReconstructPath}(\mathit{parent}, s_{\mathrm{goal}})$
+        \If{$u = s_{\mathrm{goal}}$}\label{line:astar-goal}
+          \State \Return $\mathrm{ReconstructPath}(\mathit{parent}, s_{\mathrm{goal}})$\label{line:astar-goal-ret}
         \EndIf
-        \State $\mathit{CLOSED} \gets \mathit{CLOSED} \cup \{u\}$;\quad $\mathit{expanded} \gets \mathit{expanded} + 1$
+        \State $\mathit{CLOSED} \gets \mathit{CLOSED} \cup \{u\}$;\quad $\mathit{expanded} \gets \mathit{expanded} + 1$\label{line:astar-close}
         \For{each $(v, c(u, v)) \in \mathrm{Neighbors}_8(u)$}
-          \If{$v \in \mathit{CLOSED}$} \textbf{continue}
+          \If{$v \in \mathit{CLOSED}$}\label{line:astar-nbr-closed}
+            \State \textbf{continue}
           \EndIf
-          \State $g_{\mathrm{cand}} \gets g(u) + c(u, v)$
-          \If{$g_{\mathrm{cand}} < g(v)$} \Comment{$g(v) = +\infty$ if undiscovered}
-            \State $g(v) \gets g_{\mathrm{cand}}$;\quad $\mathit{parent}(v) \gets u$
+          \State $g_{\mathrm{cand}} \gets g(u) + c(u, v)$\label{line:astar-relax-start}
+          \If{$g_{\mathrm{cand}} < g(v)$}\label{line:astar-relax-if} \Comment{$g(v) = +\infty$ if undiscovered}
+            \State $g(v) \gets g_{\mathrm{cand}}$;\quad $\mathit{parent}(v) \gets u$\label{line:astar-relax-upd}
             \State $h_v \gets h(v, s_{\mathrm{goal}})$ \textbf{if} $w > 0$ \textbf{else} $0$
-            \State push $(g_{\mathrm{cand}} + w \cdot h_v,\; h_v,\; v)$ onto $\mathit{OPEN}$
+            \State push $(g_{\mathrm{cand}} + w \cdot h_v,\; h_v,\; v)$ onto $\mathit{OPEN}$\label{line:astar-relax-end}
           \EndIf
         \EndFor
       \EndWhile
-      \Return \code{no\_solution}
+      \State \Return \code{no\_solution}
     \EndFunction
 \end{algorithmic}}
 \smallskip\hrule\vspace{\parskip}
@@ -140,7 +142,7 @@ Several design decisions in \code{astar.py} directly govern runtime
 performance, determinism, and numerical reliability (and underpin the
 complexity analysis in the Algorithm Analysis section):
 \begin{enumerate}
-    \item \textbf{Goal test upon extraction, not upon generation:} Line~10
+    \item \textbf{Goal test upon extraction, not upon generation:} Line~\ref{line:astar-goal}
     checks \(u = s_{\mathrm{goal}}\) only when \(s_{\mathrm{goal}}\) is popped
     with the minimum \(f_w\)-value from \(\mathit{OPEN}\), rather than when it
     is first discovered as a neighbor. Stopping on first discovery would
@@ -148,12 +150,12 @@ complexity analysis in the Algorithm Analysis section):
     \(s_{\mathrm{goal}}\) before a shorter path has been explored.
     \item \textbf{Binary min-heap with lazy deletion:} Python's \code{heapq}
     does not provide an \(O(\log\abs{V})\) decrease-key operation. Whenever a
-    strictly shorter path to an already-open cell \(v\) is found (Line~15), we
+    strictly shorter path to an already-open cell \(v\) is found (Line~\ref{line:astar-relax-if}), we
     update \(g(v)\) and \(\mathit{parent}(v)\) in \(O(1)\) hash maps
     (\code{dict}) and push a fresh priority tuple onto \(\mathit{OPEN}\).
     Outdated entries remain in the heap until popped and are discarded in
-    \(O(1)\) time via the \(\mathit{CLOSED}\) hash set (\code{set}, Line~9).
-    Because cells in \(\mathit{CLOSED}\) are never reopened (Line~13), each
+    \(O(1)\) time via the \(\mathit{CLOSED}\) hash set (\code{set}, Line~\ref{line:astar-closed-skip}).
+    Because cells in \(\mathit{CLOSED}\) are never reopened (Line~\ref{line:astar-nbr-closed}), each
     vertex is expanded at most once; we prove in the Algorithm Analysis section
     that skipping re-expansion preserves exact optimality for \(w = 1\) and the
     \(w \cdot L_{A^*}\) bound for \(w > 1\) whenever \(h\) is consistent.
@@ -306,27 +308,29 @@ in \code{src/algorithms/jps.py}.
 {\begin{algorithmic}[1]
     \Function{JPS}{$G, s_{\mathrm{start}}, s_{\mathrm{goal}}, T_{\max}$}
       \If{$s_{\mathrm{start}} \notin V$ \textbf{or} $s_{\mathrm{goal}} \notin V$}
-        \Return \code{no\_solution}
+        \State \Return \code{no\_solution}
       \EndIf
       \If{$s_{\mathrm{start}} = s_{\mathrm{goal}}$}
-        \Return $([s_{\mathrm{start}}],\; 0)$
+        \State \Return $([s_{\mathrm{start}}],\; 0)$
       \EndIf
       \State $g(s_{\mathrm{start}}) \gets 0$;\quad $\mathit{parent} \gets \emptyset$;\quad $\mathit{CLOSED} \gets \emptyset$;\quad $\mathit{expanded} \gets 0$
       \State $h_0 \gets h_{\mathrm{oct}}(s_{\mathrm{start}}, s_{\mathrm{goal}})$;\quad $\mathit{OPEN} \gets \{(h_0,\; h_0,\; s_{\mathrm{start}})\}$
       \While{$\mathit{OPEN} \neq \emptyset$}
         \If{$T_{\max}$ is set \textbf{and} $(\mathit{expanded} \bmod 64 = 0)$ \textbf{and} elapsed $\ge T_{\max}$}
-          \Return \code{max\_time}
+          \State \Return \code{max\_time}
         \EndIf
         \State $(f, h_u, u) \gets \mathrm{PopMin}(\mathit{OPEN})$
-        \If{$u \in \mathit{CLOSED}$} \textbf{continue}
+        \If{$u \in \mathit{CLOSED}$}
+          \State \textbf{continue}
         \EndIf
         \If{$u = s_{\mathrm{goal}}$}
-          \Return $\mathrm{UnrollPath}(\mathit{parent}, s_{\mathrm{goal}})$
+          \State \Return $\mathrm{UnrollPath}(\mathit{parent}, s_{\mathrm{goal}})$
         \EndIf
         \State $\mathit{CLOSED} \gets \mathit{CLOSED} \cup \{u\}$;\quad $\mathit{expanded} \gets \mathit{expanded} + 1$
         \For{each $\vec{d} = (d_x, d_y) \in \mathrm{PrunedDirections}(u, \mathit{parent}(u))$}
           \State $u' \gets \Call{Jump}{u, \vec{d}, s_{\mathrm{goal}}}$
-          \If{$u' = \mathrm{None}$ \textbf{or} $u' \in \mathit{CLOSED}$} \textbf{continue}
+          \If{$u' = \mathrm{None}$ \textbf{or} $u' \in \mathit{CLOSED}$}
+            \State \textbf{continue}
           \EndIf
           \State $k \gets \max(\abs{u'_x - u_x}, \abs{u'_y - u_y})$
           \State $c_{\vec{d}} \gets \sqrt{2}$ \textbf{if} $(d_x \neq 0 \land d_y \neq 0)$ \textbf{else} $1$
@@ -337,30 +341,32 @@ in \code{src/algorithms/jps.py}.
           \EndIf
         \EndFor
       \EndWhile
-      \Return \code{no\_solution}
+      \State \Return \code{no\_solution}
     \EndFunction
     \Statex
     \Function{Jump}{$(x, y), (d_x, d_y), s_{\mathrm{goal}}$}
       \Loop
         \State $(x', y') \gets (x + d_x,\; y + d_y)$
-        \If{$(x', y') \notin V$} \Return $\mathrm{None}$
+        \If{$(x', y') \notin V$}
+          \State \Return $\mathrm{None}$
         \EndIf
-        \If{$d_x \neq 0 \land d_y \neq 0$ \textbf{and} $((x', y) \notin V \lor (x, y') \notin V)$}
-          \Return $\mathrm{None}$ \Comment{no corner cutting}
+        \If{$d_x \neq 0 \land d_y \neq 0$ \textbf{and} $((x', y) \notin V \lor (x, y') \notin V)$}\label{line:jps-no-cc}
+          \State \Return $\mathrm{None}$ \Comment{no corner cutting}
         \EndIf
-        \If{$(x', y') = s_{\mathrm{goal}}$} \Return $(x', y')$
+        \If{$(x', y') = s_{\mathrm{goal}}$}
+          \State \Return $(x', y')$
         \EndIf
         \If{$d_x \neq 0 \land d_y \neq 0$} \Comment{diagonal jump}
           \If{$\Call{Jump}{(x', y'), (d_x, 0), s_{\mathrm{goal}}} \neq \mathrm{None}$ \textbf{or} $\Call{Jump}{(x', y'), (0, d_y), s_{\mathrm{goal}}} \neq \mathrm{None}$}
-            \Return $(x', y')$
+            \State \Return $(x', y')$
           \EndIf
         \ElsIf{$d_x \neq 0$} \Comment{horizontal jump}
           \If{$\exists\, s \in \{-1, +1\} : (x, y + s) \notin V \land (x', y + s) \in V$}
-            \Return $(x', y')$
+            \State \Return $(x', y')$
           \EndIf
         \Else \Comment{vertical jump}
           \If{$\exists\, s \in \{-1, +1\} : (x + s, y) \notin V \land (x + s, y') \in V$}
-            \Return $(x', y')$
+            \State \Return $(x', y')$
           \EndIf
         \EndIf
         \State $(x, y) \gets (x', y')$
