@@ -35,6 +35,7 @@ class Trial:
     status: str
     measurement: str
     valid_length: float | None
+    min_clearance: float | None
     optimal_length: float | None
     baseline_matches: bool
     runtime_s: float | None
@@ -55,7 +56,7 @@ class Trial:
         return self.algorithm, self.config_id
 
 
-SUMMARY_METRICS = ("length", "gap_pct", "runtime_s", "nodes_expanded",
+SUMMARY_METRICS = ("length", "min_clearance", "gap_pct", "runtime_s", "nodes_expanded",
                    "evaluations", "peak_memory_bytes")
 SUMMARY_COLUMNS = (
     "family", "algorithm", "config_id", "n_runs", "n_valid", "success_rate",
@@ -68,7 +69,8 @@ PAIRED_COLUMNS = (
 )
 CASE_COLUMNS = (
     "family", "algorithm", "config_id", "map_name", "map_sha256", "scenario_sha256",
-    "case_id", "n_runs", "n_valid", "length_median", "baseline_length", "gap_pct_median",
+    "case_id", "n_runs", "n_valid", "length_median", "min_clearance_median",
+    "baseline_length", "gap_pct_median",
 )
 RUNTIME_STATUSES = {"ok", "failed", "timeout"}
 
@@ -174,6 +176,7 @@ def read_trials(results_csv: str | Path, *, code_id: str | None = None) -> list[
                     trial_id=row.get("trial_id", ""), repetition=int(row.get("repetition") or 0),
                     status=status, measurement=row.get("measurement") or "timing",
                     valid_length=length if valid else None, optimal_length=optimal,
+                    min_clearance=_number(row.get("min_clearance")) if valid else None,
                     baseline_matches=_flag(row.get("baseline_matches")),
                     runtime_s=_number(row["runtime"]), nodes_expanded=_number(row.get("nodes_expanded")),
                     evaluations=_number(row.get("evaluations")), peak_memory_bytes=_number(row.get("peak_memory_bytes")),
@@ -244,6 +247,7 @@ def build_tables(trials: Sequence[Trial], memory_trials: Sequence[Trial] = ()):
                    n_cases=len(case_groups), n_timing_attempts=len(group))
         metrics = {
             "length": [trial.valid_length for trial in valid],
+            "min_clearance": [trial.min_clearance for trial in valid],
             "gap_pct": [optimality_gap(trial, baselines) for trial in valid],
             "runtime_s": [trial.runtime_s for trial in group if trial.status in RUNTIME_STATUSES],
             "nodes_expanded": [trial.nodes_expanded for trial in valid
@@ -262,6 +266,7 @@ def build_tables(trials: Sequence[Trial], memory_trials: Sequence[Trial] = ()):
                 family=family, algorithm=algorithm, config_id=config_id, map_name=name,
                 map_sha256=map_hash, scenario_sha256=scenario_hash, case_id=case_id,
                 n_runs=len(case_group), n_valid=lengths["n"], length_median=lengths["median"],
+                min_clearance_median=_quartiles(trial.min_clearance for trial in case_group)["median"],
                 baseline_length=baselines.get(key),
                 gap_pct_median=_quartiles(optimality_gap(trial, baselines) for trial in case_group)["median"],
             ))

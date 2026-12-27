@@ -129,6 +129,37 @@ Rerun the same command to resume. Changing solver parameters, budget, inputs, or
 
 The [experiment config guide](experiments/configs/README.md) documents the solver contract, fixed cases, and result fields. The [data guide](data/README.md) documents the downloader and terrain rules.
 
+### Re-run each owner's experiment
+
+Run these commands from the repository root. Download the indicated map set first if it is not already in `data/maps/`. Each JSON file records its cases, seeds, solver settings and budget.
+
+```bash
+# A* / JPS heuristic, weight and symmetry-breaking ablation (report maps)
+python -m data.download_maps --set report
+python -m experiments.run experiments/configs/p1_ablation.json results/p1-ablation.csv
+
+# Theta* against the exact any-angle optimum (tuning maps; 200 windows per family)
+python -m data.download_maps --set tuning --map random512-10-0
+python -m data.download_maps --set tuning --map 32room_000
+python -m experiments.p2_optimality --count 200 --size 32 --out results/p2/optimality.csv
+
+# ACO parameter tuning and beta=0 ablation (tuning maps)
+python -m data.download_maps --set tuning
+python -m experiments.run experiments/configs/aco_tuning.json results/aco-tuning.csv
+python -m experiments.run experiments/configs/aco_ablation_beta0.json results/aco-beta0.csv
+python -m experiments.aco_sensitivity_plots --tuning-csv results/aco-tuning.csv --ablation-csv results/aco-beta0.csv --out-dir results/aco-analysis
+
+# Hybrid parameter tuning and component ablation
+python -m data.download_maps --set tuning
+python -m experiments.run experiments/configs/hybrid_tuning.json results/hybrid-tuning.csv
+python -m experiments.hybrid_tuning_summary results/hybrid-tuning.csv --csv results/hybrid-tuning-summary.csv
+python -m data.download_maps --set report
+python -m experiments.run experiments/configs/hybrid_ablation.json results/hybrid-ablation.csv
+python -m experiments.hybrid_ablation_analysis results/hybrid-ablation.csv --figures results/hybrid-ablation-figures
+```
+
+The main `report.json` run also records minimum wall clearance for every valid path. Use a new output CSV when running the updated schema; older CSVs do not contain clearance values.
+
 ---
 
 ## 5. Statistics, Figures, and Profiling
@@ -154,7 +185,8 @@ Use `python -m experiments.stats results/report.csv results/report-tables` for t
 | Artifact | Interpretation |
 | --- | --- |
 | `main_summary.csv` | By family and solver config. Includes all primary timing attempts in success rate, accepted paths in quality measures, and measured runtime for successful, failed, and timed-out calls. Counts accompany median, Q1, and Q3. Repetitions after repetition 0 contribute to runtime only. |
-| `case_metrics.csv`, `paired_wilcoxon.csv` | One median valid path length per case and solver config. Test rows show valid pairs, nonzero differences, and two-sided p-values with Holm adjustment within each family. |
+| `case_metrics.csv` | Median valid path length and minimum clearance per case and solver config. |
+| `paired_wilcoxon.csv` | Length comparisons show valid pairs, nonzero differences and two-sided p-values with Holm adjustment within each family. |
 | `path_length_boxplot.png`, `gap_by_map.png`, `success_rate.png` | Case-level path length distributions, median and IQR of gaps by nominal Random wall density or Room side length, and valid successes over attempted runs. Gap uses the verified 8-connected A* length. Theta* can have a negative gap. Missing baselines and same-cell cases leave the gap blank. |
 | `cost_time.png`, `cost_time.csv` | Conditional median and IQR of best cost as a percentage of the matched A* length. Runs without an incumbent are counted in coverage and excluded from the cost statistic. |
 | `scaling.png`, `scaling_points.csv`, `scaling_fit.csv` | Berlin runtime by map side length in cells, with counts at each size and a fitted log–log slope. Runtime first takes the median successful time per case, then the median across cases of that size. |

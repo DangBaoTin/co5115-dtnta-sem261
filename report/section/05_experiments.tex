@@ -42,8 +42,10 @@ sets we recorded 8,910 timing calls.
 We use unweighted A* with the octile heuristic. Both ant solvers use 20 ants,
 \(\alpha=2\), \(\beta=8\) and \(\rho=0.05\), fixed before the comparison.
 Hybrid computes distances by reverse Dijkstra, seeds pheromone from a weighted
-A* path (\(w=2\)) and applies A* repair. It allows 100 rounds of initial
-repair, with three attempts per round on segments of at most 120 steps.
+A* path with \(w=2\), selected on the separate tuning set
+(Section~\ref{sec:hybrid-tuning}), and applies A* repair. It allows 100
+rounds of initial repair, with three attempts per round on segments of at
+most 120 steps.
 
 \paragraph{Budget and validation.}
 Each solver has 5\,s. Ant solvers also stop after 10,000 walks. We time the
