@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from experiments import repro
+from experiments.metrics import ClearanceField
 from experiments.worker import run_jobs
 from src.core import geometry
 from src.core.movingai import load_map, load_scen, validate_scenario
@@ -26,7 +27,7 @@ ABS_TOL = 1e-6
 REL_TOL = 1e-9
 CSV_COLUMNS = (
     "algorithm", "family", "map_name", "bucket", "case_id", "seed", "success",
-    "valid", "length", "optimal_length", "gap", "runtime", "nodes_expanded",
+    "valid", "length", "min_clearance", "optimal_length", "gap", "runtime", "nodes_expanded",
     "evaluations", "config_id", "trial_id", "run_id", "max_evals", "max_time",
     "status", "stop_reason", "error", "first_solution_time", "peak_memory_bytes",
     "measurement", "history_file", "repetition", "timing_repetitions",
@@ -155,7 +156,7 @@ def _validate_path(grid, case, result, movement):
     return length
 
 
-def _fill_result(row, outcome, grid, case, params, output):
+def _fill_result(row, outcome, grid, case, params, output, clearance_field):
     result, elapsed, peak, status, detail = outcome
     row.update(success=False, status=status, runtime=elapsed, peak_memory_bytes=peak, error=detail)
     if status:
@@ -174,6 +175,7 @@ def _fill_result(row, outcome, grid, case, params, output):
         return
     try:
         length = _validate_path(grid, case, result, row["movement"])
+        min_clearance = clearance_field.minimum_clearance(result.path)
         history = [(time, cost) for time, cost in result.history
                    if math.isfinite(time) and math.isfinite(cost) and time >= 0 and cost >= 0]
     except NotImplementedError as exc:
@@ -182,7 +184,7 @@ def _fill_result(row, outcome, grid, case, params, output):
     except (ValueError, TypeError, IndexError) as exc:
         row.update(status="invalid_path", valid=False, error=str(exc))
         return
-    row.update(valid=True, length=length)
+    row.update(valid=True, length=length, min_clearance=min_clearance)
     if row["algorithm"] == "astar" and row["movement"] == "grid" and params.get("w", 1.0) == 1.0:
         row["baseline_matches"] = _close(length, case.optimal_length)
         if not row["baseline_matches"]:
@@ -283,6 +285,7 @@ def run_experiments(
             _write_json(metadata_dir / f"{_digest(config)}.suite.json", config)
             for instance in instances:
                 map_path, scen_path, grid, cases = _load_instance(config_path.parent, instance)
+                clearance_field = ClearanceField(grid)
                 dataset = {
                     "map_name": map_path.name,
                     "family": instance["family"],
@@ -323,7 +326,7 @@ def run_experiments(
                                 completed.add(run_id)
                     with closing(run_jobs(solve, grid, limits, params, measure_memory, jobs, isolate=isolate)) as outcomes:
                         for (row, case), outcome in zip(rows, outcomes, strict=True):
-                            _fill_result(row, outcome, grid, case, params, output)
+                            _fill_result(row, outcome, grid, case, params, output, clearance_field)
                             row["error"] = " ".join(row["error"].splitlines())
                             row["stop_reason"] = " ".join(row["stop_reason"].splitlines())
                             writer.writerow(row)
